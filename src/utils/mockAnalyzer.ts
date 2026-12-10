@@ -18,18 +18,36 @@ export interface SamplePrompt {
 export const SAMPLE_REQUESTS: SamplePrompt[] = [
   {
     id: 'dental',
-    label: 'Dental Clinic',
+    label: 'Dental Clinic Website',
     text: EXAMPLE_REQUEST,
   },
   {
     id: 'vague-one-liner',
     label: 'Vague 1-Liner',
-    text: "Hey! Need a sleek, modern web app for our fitness coaching studio ASAP — keep it super simple and user-friendly with online booking, client profiles, payments, etc. We'll send branding and photos soon.",
+    text: "Hey! Need a modern website for our studio quickly — keep it super simple, sleek, and mobile-friendly with a home page, services list, and contact form. We'll send branding and photos soon.",
   },
   {
     id: 'ecommerce',
-    label: 'E-Commerce App',
-    text: "Hi team, we want to launch an online store for our handmade ceramics studio quickly. It needs a home page, product catalog, shopping cart, Stripe payments checkout, and a clean about us page. Keep it minimal and mobile-friendly — we'll share product photography and descriptions soon.",
+    label: 'E-Commerce Store',
+    text: "Hi team, we want to launch an online store for our handmade ceramics studio ASAP. It needs a home page, product catalog, shopping cart, Stripe payments checkout, and a clean about us page. Keep it minimal and mobile-friendly — we'll share product photography and descriptions soon.",
+  },
+];
+
+export const LANDING_SUGGESTIONS: SamplePrompt[] = [
+  {
+    id: 'suggest-dental',
+    label: 'Try: Dental clinic site',
+    text: EXAMPLE_REQUEST,
+  },
+  {
+    id: 'suggest-modern',
+    label: 'Try: Build a modern website quickly',
+    text: "Hi! We need to build a modern website quickly for our consulting firm. Keep it clean and simple with a home page, services page, team profiles, and an inquiry form. We'll share copy and photos soon.",
+  },
+  {
+    id: 'suggest-mobile-payments',
+    label: 'Try: Mobile app with payments',
+    text: "Hey! Looking to launch a sleek mobile app with payments for our fitness coaching studio ASAP. It should have user accounts, online booking, Stripe payments, and a simple dashboard. Keep it user-friendly — we'll share branding soon.",
   },
 ];
 

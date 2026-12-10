@@ -27,7 +27,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #6366f1;
+    outline: 2px solid #818cf8;
     outline-offset: 2px;
   }
 }
@@ -42,18 +42,18 @@
 }
 
 .dark .obsidian-card {
-  background-color: #111114;
+  background-color: #0e0e12;
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.07),
-    0 12px 32px -16px rgba(0, 0, 0, 0.7);
+    0 14px 36px -16px rgba(0, 0, 0, 0.85);
 }
 
 /* Top-center indigo/violet radial aura */
 .top-aura {
   background: radial-gradient(
     ellipse 62% 42% at 50% -12%,
-    rgba(99, 102, 241, 0.11) 0%,
+    rgba(99, 102, 241, 0.12) 0%,
     rgba(139, 92, 246, 0.05) 45%,
     transparent 76%
   );
@@ -61,26 +61,55 @@
 
 .dark .top-aura {
   background: radial-gradient(
-    ellipse 62% 44% at 50% -14%,
-    rgba(99, 102, 241, 0.24) 0%,
-    rgba(139, 92, 246, 0.1) 46%,
+    ellipse 64% 46% at 50% -12%,
+    rgba(109, 40, 217, 0.28) 0%,
+    rgba(49, 46, 129, 0.14) 44%,
     transparent 76%
   );
 }
 
-/* Subtle architectural grid overlay fading out smoothly */
-.obsidian-grid {
+/* Cosmic architectural 24px blueprint grid overlay */
+.cosmic-grid {
   background-image:
-    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
-  background-size: 36px 36px;
+    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
-.dark .obsidian-grid {
+.dark .cosmic-grid {
   background-image:
     linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 36px 36px;
+  background-size: 24px 24px;
+}
+
+/* Rotating gradient pill border */
+@keyframes borderSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.pill-border-spin {
+  animation: borderSpin 6s linear infinite;
+}
+
+/* Animated light beam dash flow */
+@keyframes beamFlow {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.beam-dash-flow {
+  stroke-dasharray: 6 12;
+  animation: beamFlow 1.6s linear infinite;
 }
 
 /* Glowing amber marker pen highlight pulse */
@@ -122,6 +151,20 @@
   animation: laserScan 0.85s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+/* Subtle blinking cursor for animated prompt placeholder */
+@keyframes cursorBlink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.typing-cursor {
+  animation: cursorBlink 1s step-end infinite;
+}
+
 /* Custom subtle scrollbars for split panels */
 .panel-scroll::-webkit-scrollbar {
   width: 6px;
@@ -146,7 +189,10 @@
     scroll-behavior: auto;
   }
   .quote-highlight-pulse,
-  .laser-scan-beam {
+  .laser-scan-beam,
+  .pill-border-spin,
+  .beam-dash-flow,
+  .typing-cursor {
     animation: none;
   }
 }

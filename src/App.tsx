@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Check,
   ClipboardCopy,
   Edit3,
+  FileCheck2,
+  Info,
+  Loader2,
+  Menu,
   MessageSquareText,
   Send,
+  X,
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Toast } from './components/ActionBar';
@@ -13,10 +19,11 @@ import { ClientMessagePreview } from './components/ClientMessagePreview';
 import { ClientQuestions } from './components/ClientQuestions';
 import { DeliverablesChecklist } from './components/DeliverablesChecklist';
 import { EditableBrief } from './components/EditableBrief';
-import { Header, ThemeMode } from './components/Header';
-import { InputPanel } from './components/InputPanel';
+import { ThemeMode } from './components/Header';
+import { LandingPrompt } from './components/LandingPrompt';
 import { OriginalRequestPanel } from './components/OriginalRequestPanel';
 import { RequirementBreakdown } from './components/RequirementBreakdown';
+import { Sidebar } from './components/Sidebar';
 import {
   AnalysisResult,
   FilterLabel,
@@ -29,7 +36,7 @@ import {
   formatClientQuestions,
   formatFullBrief,
 } from './utils/formatters';
-import { EXAMPLE_REQUEST } from './utils/mockAnalyzer';
+import { SamplePrompt } from './utils/mockAnalyzer';
 
 const STORAGE_KEY = 'briefready_workspace_v1';
 
@@ -100,9 +107,8 @@ export default function App() {
   const [activeFilter, setActiveFilter] = useState<FilterLabel>(initial.activeFilter);
   const [theme, setTheme] = useState<ThemeMode>(initial.theme);
 
-  const [isInputCollapsed, setIsInputCollapsed] = useState<boolean>(
-    Boolean(initial.analysis)
-  );
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
   const [rightTab, setRightTab] = useState<RightPanelTab>('edit');
   const [pinnedHighlight, setPinnedHighlight] = useState<HighlightTarget | null>(null);
   const [hoveredHighlight, setHoveredHighlight] = useState<HighlightTarget | null>(null);
@@ -165,7 +171,7 @@ export default function App() {
   const handleAnalyze = async (overrideText?: string) => {
     const textToAnalyze = (overrideText ?? requestText).trim();
     if (!textToAnalyze) {
-      setError('Please paste a client request message before clicking Analyse Request.');
+      setError('Please paste a client request message before analysing.');
       return;
     }
 
@@ -173,7 +179,6 @@ export default function App() {
     setNotice(null);
     setPinnedHighlight(null);
     setHoveredHighlight(null);
-    setIsInputCollapsed(false);
     setIsLoading(true);
 
     try {
@@ -187,7 +192,7 @@ export default function App() {
       setAnalyzedText(textToAnalyze);
       setAnalysis(response.result);
       setActiveFilter('All');
-      setIsInputCollapsed(true);
+      setRightTab('edit');
     } catch (err) {
       setError(
         err instanceof Error
@@ -199,24 +204,19 @@ export default function App() {
     }
   };
 
-  const handleTryExample = () => {
-    setRequestText(EXAMPLE_REQUEST);
+  const handleSelectQuickExample = (sample: SamplePrompt) => {
+    setRequestText(sample.text);
     setError(null);
+    handleAnalyze(sample.text);
   };
 
-  const handleSelectSample = (sampleText: string) => {
-    setRequestText(sampleText);
-    setError(null);
-  };
-
-  const handleClear = () => {
+  const handleNewBrief = () => {
     setRequestText('');
     setAnalyzedText('');
     setAnalysis(null);
     setActiveFilter('All');
     setPinnedHighlight(null);
     setHoveredHighlight(null);
-    setIsInputCollapsed(false);
     setRightTab('edit');
     setError(null);
     setNotice(null);
@@ -372,11 +372,22 @@ export default function App() {
   };
 
   const activeHighlight = hoveredHighlight ?? pinnedHighlight;
+  const projectTitle = analysis
+    ? analysis.brief.title.trim() || analysis.projectTitle || 'Untitled Project Brief'
+    : '';
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#09090B] text-slate-900 dark:text-zinc-100 transition-colors duration-200">
-        <Header
+      <div className="min-h-screen flex bg-slate-50 dark:bg-[#030303] text-slate-900 dark:text-zinc-100 transition-colors duration-200">
+        {/* Persistent Collapsible Gemini-Style Left Sidebar */}
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+          mobileOpen={mobileDrawerOpen}
+          onCloseMobile={() => setMobileDrawerOpen(false)}
+          onNewBrief={handleNewBrief}
+          onSelectQuickExample={handleSelectQuickExample}
+          activeSampleText={analyzedText || requestText}
           demoMode={demoMode}
           onToggleDemoMode={(next) => {
             setDemoMode(next);
@@ -386,54 +397,186 @@ export default function App() {
           onToggleTheme={() =>
             setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
           }
+          isLoading={isLoading}
         />
 
-        {/* Workspace Canvas with Signature Top-Center Radial Aura */}
-        <div className="relative flex-1 overflow-x-clip">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-[440px] top-aura"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-[340px] obsidian-grid [mask-image:radial-gradient(ellipse_70%_75%_at_50%_0%,black_20%,transparent_100%)]"
-          />
-
-          <main className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
-            {/* Collapsible Command Input Studio */}
-            <InputPanel
-              requestText={requestText}
-              analyzedText={analyzedText}
-              onChangeText={(value) => {
-                setRequestText(value);
-                if (error) setError(null);
-              }}
-              onAnalyze={() => handleAnalyze()}
-              onTryExample={handleTryExample}
-              onSelectSample={handleSelectSample}
-              onClear={handleClear}
-              isLoading={isLoading}
-              hasAnalysis={Boolean(analysis)}
-              isCollapsed={isInputCollapsed}
-              onToggleCollapse={() => setIsInputCollapsed((prev) => !prev)}
-              error={error}
-              onDismissError={() => setError(null)}
-              notice={notice}
-              onDismissNotice={() => setNotice(null)}
+        {/* Main Viewport Column */}
+        <div className="flex-1 min-w-0 flex flex-col relative overflow-x-clip">
+          {/* Signature Top-Center Aura for Workspace Screen 2 */}
+          {analysis && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[420px] top-aura"
             />
+          )}
 
-            {/* Populated Flagship Workspace */}
-            <AnimatePresence mode="wait">
-              {analysis && (
-                <motion.div
-                  key="flagship-workspace"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-5"
+          {/* Mobile Minimal Top Bar on Screen 1 (Sidebar Trigger Only) */}
+          {!analysis && (
+            <header className="lg:hidden sticky top-0 z-20 px-4 py-3 flex items-center justify-between bg-slate-50/80 dark:bg-[#030303]/80 backdrop-blur-md border-b border-slate-200/60 dark:border-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(true)}
+                aria-label="Open navigation menu"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-full text-slate-700 dark:text-zinc-300 hover:bg-slate-200/70 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+              >
+                <Menu className="w-5 h-5" aria-hidden="true" />
+              </button>
+              <div className="flex items-center gap-2">
+                <div
+                  aria-hidden="true"
+                  className="w-6 h-6 rounded-md bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center"
                 >
-                  {/* 4-Card Bento Metrics Row with Clarity Score Ring */}
+                  <FileCheck2 className="w-3.5 h-3.5" />
+                </div>
+                <span className="font-display text-sm font-bold text-slate-950 dark:text-zinc-100">
+                  BriefReady
+                </span>
+              </div>
+              <div className="w-10" aria-hidden="true" />
+            </header>
+          )}
+
+          <AnimatePresence mode="wait">
+            {/* SCREEN 1: ULTRA-CLEAN GEMINI LANDING VIEW */}
+            {!analysis ? (
+              <LandingPrompt
+                key="landing-screen"
+                requestText={requestText}
+                onChangeText={(value) => {
+                  setRequestText(value);
+                  if (error) setError(null);
+                }}
+                onAnalyze={() => handleAnalyze()}
+                isLoading={isLoading}
+                error={error}
+                onDismissError={() => setError(null)}
+              />
+            ) : (
+              /* SCREEN 2: FULL REVIEW & BRIEF WORKSPACE */
+              <motion.div
+                key="workspace-screen"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                className="relative z-10 flex-1 flex flex-col min-w-0"
+              >
+                {/* Slim Workspace Header Bar */}
+                <header className="sticky top-0 z-20 bg-white/80 dark:bg-[#09090B]/82 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/[0.08]">
+                  <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                      {/* Mobile Sidebar Trigger */}
+                      <button
+                        type="button"
+                        onClick={() => setMobileDrawerOpen(true)}
+                        aria-label="Open navigation menu"
+                        className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] shrink-0 cursor-pointer"
+                      >
+                        <Menu className="w-5 h-5" aria-hidden="true" />
+                      </button>
+
+                      {/* ← New Brief Button */}
+                      <button
+                        type="button"
+                        onClick={handleNewBrief}
+                        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/[0.08] hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>New Brief</span>
+                      </button>
+
+                      <span
+                        aria-hidden="true"
+                        className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-white/10 shrink-0"
+                      />
+
+                      <div className="flex items-center gap-2 min-w-0">
+                        <h1 className="text-sm sm:text-[15px] font-bold text-slate-950 dark:text-zinc-50 truncate">
+                          {projectTitle}
+                        </h1>
+                        {isLoading && (
+                          <Loader2
+                            className="w-3.5 h-3.5 animate-spin text-indigo-500 shrink-0"
+                            aria-label="Loading new brief"
+                          />
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Right: Copy Client Questions + Copy Full Brief */}
+                    <div className="flex items-center gap-2 shrink-0 ml-auto">
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.97 }}
+                        onClick={handleCopyClientQuestions}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/12 bg-white dark:bg-white/[0.04] text-xs font-medium text-slate-800 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        {recentCopy === 'questions' ? (
+                          <Check
+                            className="w-3.5 h-3.5 text-emerald-500"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <MessageSquareText
+                            className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="hidden sm:inline">Copy Client Questions</span>
+                        <span className="sm:hidden">Questions</span>
+                      </motion.button>
+
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.97 }}
+                        onClick={handleCopyFullBrief}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shadow-[0_0_18px_-4px_rgba(99,102,241,0.7)] transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        {recentCopy === 'brief' ? (
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <ClipboardCopy className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span className="hidden sm:inline">Copy Full Brief</span>
+                        <span className="sm:hidden">Copy Brief</span>
+                      </motion.button>
+                    </div>
+                  </div>
+                </header>
+
+                {/* Main Workspace Canvas */}
+                <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1">
+                  {/* Optional Backend Fallback Notice */}
+                  <AnimatePresence initial={false}>
+                    {notice && (
+                      <motion.div
+                        key="workspace-notice"
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        role="status"
+                        className="flex items-start justify-between gap-3 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/80 dark:bg-indigo-500/10 px-4 py-2.5 text-xs sm:text-sm text-indigo-950 dark:text-indigo-200"
+                      >
+                        <div className="flex items-start gap-2 min-w-0">
+                          <Info
+                            className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5"
+                            aria-hidden="true"
+                          />
+                          <span className="break-words">{notice}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setNotice(null)}
+                          aria-label="Dismiss notice"
+                          className="text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 p-1 rounded shrink-0 cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  {/* 4-Card Bento Clarity Score & Quick Filter Row */}
                   <BentoMetrics
                     items={analysis.items}
                     activeFilter={activeFilter}
@@ -481,55 +624,8 @@ export default function App() {
                         }}
                         className="obsidian-card rounded-2xl p-4 sm:p-5 min-w-0 space-y-5"
                       >
-                        {/* Top Segmented Toggle + Quick Copy Controls */}
-                        <div className="space-y-3 pb-4 border-b border-slate-200/80 dark:border-white/10">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
-                                Deliverable Output
-                              </p>
-                              <h2 className="text-sm sm:text-base font-bold text-slate-950 dark:text-zinc-50 truncate">
-                                {analysis.brief.title || analysis.projectTitle}
-                              </h2>
-                            </div>
-
-                            {/* Compact Quick Copy Buttons */}
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={handleCopyClientQuestions}
-                                className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/12 bg-white dark:bg-white/[0.04] text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
-                              >
-                                {recentCopy === 'questions' ? (
-                                  <Check
-                                    className="w-3.5 h-3.5 text-emerald-500"
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  <MessageSquareText
-                                    className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"
-                                    aria-hidden="true"
-                                  />
-                                )}
-                                <span>Copy Questions</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={handleCopyFullBrief}
-                                className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shadow-[0_0_16px_-4px_rgba(99,102,241,0.65)] transition-colors whitespace-nowrap cursor-pointer"
-                              >
-                                {recentCopy === 'brief' ? (
-                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                ) : (
-                                  <ClipboardCopy className="w-3.5 h-3.5" aria-hidden="true" />
-                                )}
-                                <span>Copy Full Brief</span>
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Segmented Mode Switch: Edit Brief & Checklist vs Client Message Preview */}
+                        {/* Segmented Mode Switch: Edit Brief & Checklist vs Client Message Preview */}
+                        <div className="pb-4 border-b border-slate-200/80 dark:border-white/10">
                           <div
                             role="tablist"
                             aria-label="Brief workspace mode"
@@ -558,7 +654,10 @@ export default function App() {
                                   className="absolute inset-0 rounded-lg bg-white dark:bg-[#1B1B22] shadow-xs ring-1 ring-slate-200/90 dark:ring-white/12"
                                 />
                               )}
-                              <Edit3 className="w-3.5 h-3.5 relative z-10 shrink-0" aria-hidden="true" />
+                              <Edit3
+                                className="w-3.5 h-3.5 relative z-10 shrink-0"
+                                aria-hidden="true"
+                              />
                               <span className="relative z-10 truncate">
                                 Edit Brief &amp; Checklist
                               </span>
@@ -587,7 +686,10 @@ export default function App() {
                                   className="absolute inset-0 rounded-lg bg-white dark:bg-[#1B1B22] shadow-xs ring-1 ring-slate-200/90 dark:ring-white/12"
                                 />
                               )}
-                              <Send className="w-3.5 h-3.5 relative z-10 shrink-0" aria-hidden="true" />
+                              <Send
+                                className="w-3.5 h-3.5 relative z-10 shrink-0"
+                                aria-hidden="true"
+                              />
                               <span className="relative z-10 truncate">
                                 Client Message Preview
                               </span>
@@ -639,18 +741,11 @@ export default function App() {
                       </motion.div>
                     </div>
                   </section>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </main>
+                </main>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-
-        <footer className="border-t border-slate-200/80 dark:border-white/10 bg-white/60 dark:bg-[#09090B]/80 mt-8">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-500 dark:text-zinc-500">
-            <p>BriefReady — Structured client brief drafting workspace.</p>
-            <p>All inline edits are saved automatically in your browser session.</p>
-          </div>
-        </footer>
 
         <Toast message={toastMessage} />
       </div>
