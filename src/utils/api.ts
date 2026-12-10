@@ -45,8 +45,8 @@ export async function analyzeClientRequest(
   }
 
   if (demoMode) {
-    // Brief delay so the loading state communicates progress cleanly
-    await new Promise((resolve) => setTimeout(resolve, 420));
+    // Allow the 800ms shimmer/laser-scan animation to complete cleanly
+    await new Promise((resolve) => setTimeout(resolve, 820));
     return {
       result: normalizeAnalysis(runOfflineMockAnalysis(trimmed)),
       usedFallback: false,

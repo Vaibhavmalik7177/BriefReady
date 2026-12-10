@@ -1,9 +1,10 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
@@ -15,9 +16,8 @@
 
   body {
     overflow-x: clip;
-    background-color: #f8fafc;
-    color: #0f172a;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    transition: background-color 200ms ease, color 200ms ease;
   }
 
   h1, h2, h3, h4 {
@@ -27,70 +27,118 @@
   }
 
   :focus-visible {
-    outline: 2px solid #4f46e5;
+    outline: 2px solid #6366f1;
     outline-offset: 2px;
   }
 }
 
-/* Subtle architectural drafting-grid texture for top workspace band */
-.drafting-surface {
-  background-image:
-    radial-gradient(circle at 1px 1px, rgba(100, 116, 139, 0.14) 1px, transparent 0);
-  background-size: 24px 24px;
-}
-
-/* Crisp single-elevation editorial paper card */
-.brief-card {
+/* Signature obsidian glass elevated card with inner top-edge specular highlight */
+.obsidian-card {
   background-color: #ffffff;
   border: 1px solid rgba(226, 232, 240, 0.95);
   box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.03),
-    0 8px 24px -16px rgba(15, 23, 42, 0.09);
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 10px 28px -18px rgba(15, 23, 42, 0.12);
 }
 
-/* Highlight pulse when linking a requirement card to its source quote */
-@keyframes quotePulse {
+.dark .obsidian-card {
+  background-color: #111114;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.07),
+    0 12px 32px -16px rgba(0, 0, 0, 0.7);
+}
+
+/* Top-center indigo/violet radial aura */
+.top-aura {
+  background: radial-gradient(
+    ellipse 62% 42% at 50% -12%,
+    rgba(99, 102, 241, 0.11) 0%,
+    rgba(139, 92, 246, 0.05) 45%,
+    transparent 76%
+  );
+}
+
+.dark .top-aura {
+  background: radial-gradient(
+    ellipse 62% 44% at 50% -14%,
+    rgba(99, 102, 241, 0.24) 0%,
+    rgba(139, 92, 246, 0.1) 46%,
+    transparent 76%
+  );
+}
+
+/* Subtle architectural grid overlay fading out smoothly */
+.obsidian-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.dark .obsidian-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* Glowing amber marker pen highlight pulse */
+@keyframes markerGlow {
   0% {
-    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.5);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
   }
-  65% {
-    box-shadow: 0 0 0 8px rgba(217, 119, 6, 0);
+  70% {
+    box-shadow: 0 0 0 8px rgba(245, 158, 11, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
   }
 }
 
 .quote-highlight-pulse {
-  animation: quotePulse 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: markerGlow 0.75s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Subtle shimmer for loading skeleton */
-@keyframes skeletonShimmer {
+/* Sleek 800ms laser-scan beam animation during analysis */
+@keyframes laserScan {
   0% {
-    transform: translateX(-100%);
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
   }
   100% {
-    transform: translateX(100%);
+    transform: translateY(520%);
+    opacity: 0;
   }
 }
 
-.shimmer-bar {
-  position: relative;
-  overflow: hidden;
+.laser-scan-beam {
+  animation: laserScan 0.85s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-.shimmer-bar::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.65) 50%,
-    transparent 100%
-  );
-  animation: skeletonShimmer 1.5s infinite ease-in-out;
+/* Custom subtle scrollbars for split panels */
+.panel-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.panel-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.panel-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+.dark .panel-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.14);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -98,7 +146,7 @@
     scroll-behavior: auto;
   }
   .quote-highlight-pulse,
-  .shimmer-bar::after {
+  .laser-scan-beam {
     animation: none;
   }
 }

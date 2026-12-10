@@ -1,5 +1,4 @@
 import { CheckCircle2, Clock, FileEdit } from 'lucide-react';
-import { motion } from 'motion/react';
 import { ProjectBrief } from '../types/brief';
 import { isTbcValue } from '../utils/formatters';
 
@@ -57,7 +56,7 @@ const BRIEF_FIELDS: BriefFieldConfig[] = [
     label: 'Definition of Done',
     multiline: true,
     fullWidth: true,
-    rows: 3,
+    rows: 2,
     placeholder: 'To be confirmed',
   },
 ];
@@ -68,52 +67,37 @@ export function EditableBrief({ brief, onChangeField }: EditableBriefProps) {
   const resolvedCount = trackableFields.length - tbcCount;
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-      aria-labelledby="editable-brief-heading"
-      className="brief-card rounded-2xl p-4 sm:p-6 min-w-0"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <div
-              className="w-7 h-7 rounded-lg bg-slate-100 text-indigo-600 flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              <FileEdit className="w-4 h-4" />
-            </div>
-            <h2
-              id="editable-brief-heading"
-              className="text-base font-semibold text-slate-950"
-            >
-              Editable Draft Brief
-            </h2>
-          </div>
-          <p className="text-xs text-slate-500 mt-1.5">
-            Edit any field inline — changes save automatically to your session.
-          </p>
+    <section aria-labelledby="editable-brief-heading" className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div className="flex items-center gap-2">
+          <FileEdit
+            className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0"
+            aria-hidden="true"
+          />
+          <h3
+            id="editable-brief-heading"
+            className="text-sm font-semibold text-slate-950 dark:text-zinc-100"
+          >
+            Draft Brief
+          </h3>
         </div>
 
-        <div className="text-xs font-medium text-slate-600 tabular-nums shrink-0 pt-0.5">
+        <div className="font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums shrink-0">
           <span>
             {resolvedCount}/{trackableFields.length} defined
           </span>
           {tbcCount > 0 && (
             <>
-              <span aria-hidden="true" className="mx-1.5 text-slate-300">
+              <span aria-hidden="true" className="mx-1.5 text-slate-300 dark:text-zinc-600">
                 ·
               </span>
-              <span className="text-amber-700">
-                {tbcCount} TBC
-              </span>
+              <span className="text-amber-700 dark:text-amber-400">{tbcCount} TBC</span>
             </>
           )}
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         {BRIEF_FIELDS.map((field) => {
           const value = brief[field.key];
           const isTitle = field.key === 'title';
@@ -125,10 +109,10 @@ export function EditableBrief({ brief, onChangeField }: EditableBriefProps) {
               key={field.key}
               className={`min-w-0 ${field.fullWidth ? 'sm:col-span-2' : ''}`}
             >
-              <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="flex items-center justify-between gap-2 mb-1">
                 <label
                   htmlFor={inputId}
-                  className="text-xs sm:text-[13px] font-semibold text-slate-800"
+                  className="text-xs font-medium text-slate-700 dark:text-zinc-300"
                 >
                   {field.label}
                 </label>
@@ -136,17 +120,19 @@ export function EditableBrief({ brief, onChangeField }: EditableBriefProps) {
                 {!isTitle && (
                   <span
                     className={`inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                      tbc ? 'text-amber-800' : 'text-emerald-700'
+                      tbc
+                        ? 'text-amber-800 dark:text-amber-400'
+                        : 'text-emerald-700 dark:text-emerald-400'
                     }`}
                   >
                     {tbc ? (
                       <>
-                        <Clock className="w-3 h-3 text-amber-600 shrink-0" aria-hidden="true" />
-                        <span>To be confirmed</span>
+                        <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>TBC</span>
                       </>
                     ) : (
                       <>
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" aria-hidden="true" />
+                        <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                         <span>Defined</span>
                       </>
                     )}
@@ -161,10 +147,10 @@ export function EditableBrief({ brief, onChangeField }: EditableBriefProps) {
                   rows={field.rows || 3}
                   placeholder={field.placeholder}
                   onChange={(e) => onChangeField(field.key, e.target.value)}
-                  className={`w-full rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed transition-all duration-150 resize-y focus:border-indigo-500 focus:bg-white focus:shadow-[0_0_0_3px_rgba(79,70,229,0.1)] focus:outline-none ${
+                  className={`w-full rounded-xl border px-3 py-2 text-xs sm:text-[13px] leading-relaxed transition-all duration-150 resize-y focus:border-indigo-500 dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-[#0B0B0F] focus:shadow-[0_0_0_3px_rgba(99,102,241,0.14)] focus:outline-none ${
                     tbc
-                      ? 'border-amber-300/90 bg-amber-50/45 text-amber-950'
-                      : 'border-slate-200/95 bg-slate-50/35 text-slate-900 hover:border-slate-300'
+                      ? 'border-amber-300/90 dark:border-amber-400/30 bg-amber-50/50 dark:bg-amber-400/[0.06] text-amber-950 dark:text-amber-200'
+                      : 'border-slate-200/95 dark:border-white/10 bg-slate-50/70 dark:bg-[#09090B]/80 text-slate-900 dark:text-zinc-100 hover:border-slate-300 dark:hover:border-white/20'
                   }`}
                 />
               ) : (
@@ -174,12 +160,12 @@ export function EditableBrief({ brief, onChangeField }: EditableBriefProps) {
                   value={value}
                   placeholder={field.placeholder}
                   onChange={(e) => onChangeField(field.key, e.target.value)}
-                  className={`w-full min-h-[42px] rounded-xl border px-3.5 py-2 text-sm transition-all duration-150 focus:border-indigo-500 focus:bg-white focus:shadow-[0_0_0_3px_rgba(79,70,229,0.1)] focus:outline-none ${
+                  className={`w-full min-h-[38px] rounded-xl border px-3 py-1.5 text-xs sm:text-[13px] transition-all duration-150 focus:border-indigo-500 dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-[#0B0B0F] focus:shadow-[0_0_0_3px_rgba(99,102,241,0.14)] focus:outline-none ${
                     isTitle
-                      ? 'font-semibold text-slate-950 border-slate-200/95 bg-slate-50/35 hover:border-slate-300'
+                      ? 'font-semibold text-slate-950 dark:text-zinc-50 border-slate-200/95 dark:border-white/10 bg-slate-50/70 dark:bg-[#09090B]/80 hover:border-slate-300 dark:hover:border-white/20'
                       : tbc
-                        ? 'border-amber-300/90 bg-amber-50/45 text-amber-950'
-                        : 'border-slate-200/95 bg-slate-50/35 text-slate-900 hover:border-slate-300'
+                        ? 'border-amber-300/90 dark:border-amber-400/30 bg-amber-50/50 dark:bg-amber-400/[0.06] text-amber-950 dark:text-amber-200'
+                        : 'border-slate-200/95 dark:border-white/10 bg-slate-50/70 dark:bg-[#09090B]/80 text-slate-900 dark:text-zinc-100 hover:border-slate-300 dark:hover:border-white/20'
                   }`}
                 />
               )}
@@ -187,6 +173,6 @@ export function EditableBrief({ brief, onChangeField }: EditableBriefProps) {
           );
         })}
       </div>
-    </motion.section>
+    </section>
   );
 }

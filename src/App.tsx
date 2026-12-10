@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight,
-  CheckCircle2,
-  ClipboardCheck,
-  FileSearch,
+  Check,
+  ClipboardCopy,
+  Edit3,
+  MessageSquareText,
+  Send,
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { ActionBar, Toast } from './components/ActionBar';
+import { Toast } from './components/ActionBar';
+import { BentoMetrics } from './components/BentoMetrics';
+import { ClientMessagePreview } from './components/ClientMessagePreview';
 import { ClientQuestions } from './components/ClientQuestions';
 import { DeliverablesChecklist } from './components/DeliverablesChecklist';
 import { EditableBrief } from './components/EditableBrief';
-import { Header } from './components/Header';
+import { Header, ThemeMode } from './components/Header';
 import { InputPanel } from './components/InputPanel';
 import { OriginalRequestPanel } from './components/OriginalRequestPanel';
 import { RequirementBreakdown } from './components/RequirementBreakdown';
@@ -30,12 +33,15 @@ import { EXAMPLE_REQUEST } from './utils/mockAnalyzer';
 
 const STORAGE_KEY = 'briefready_workspace_v1';
 
+type RightPanelTab = 'edit' | 'preview';
+
 interface StoredState {
   requestText: string;
   analyzedText: string;
   analysis: AnalysisResult | null;
   demoMode: boolean;
   activeFilter: FilterLabel;
+  theme: ThemeMode;
 }
 
 function loadStoredState(): StoredState {
@@ -48,6 +54,7 @@ function loadStoredState(): StoredState {
         analysis: null,
         demoMode: false,
         activeFilter: 'All',
+        theme: 'dark',
       };
     }
     const parsed = JSON.parse(raw) as Partial<StoredState>;
@@ -70,6 +77,7 @@ function loadStoredState(): StoredState {
         parsed.activeFilter === 'Missing'
           ? parsed.activeFilter
           : 'All',
+      theme: parsed.theme === 'light' ? 'light' : 'dark',
     };
   } catch {
     return {
@@ -78,6 +86,7 @@ function loadStoredState(): StoredState {
       analysis: null,
       demoMode: false,
       activeFilter: 'All',
+      theme: 'dark',
     };
   }
 }
@@ -89,8 +98,15 @@ export default function App() {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(initial.analysis);
   const [demoMode, setDemoMode] = useState<boolean>(initial.demoMode);
   const [activeFilter, setActiveFilter] = useState<FilterLabel>(initial.activeFilter);
+  const [theme, setTheme] = useState<ThemeMode>(initial.theme);
 
-  const [highlight, setHighlight] = useState<HighlightTarget | null>(null);
+  const [isInputCollapsed, setIsInputCollapsed] = useState<boolean>(
+    Boolean(initial.analysis)
+  );
+  const [rightTab, setRightTab] = useState<RightPanelTab>('edit');
+  const [pinnedHighlight, setPinnedHighlight] = useState<HighlightTarget | null>(null);
+  const [hoveredHighlight, setHoveredHighlight] = useState<HighlightTarget | null>(null);
+
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -98,6 +114,16 @@ export default function App() {
   const [recentCopy, setRecentCopy] = useState<'brief' | 'questions' | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
+
+  // Sync Tailwind v4 `.dark` class on <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [theme]);
 
   // Persist workspace state and all user edits in sessionStorage
   useEffect(() => {
@@ -108,12 +134,13 @@ export default function App() {
         analysis,
         demoMode,
         activeFilter,
+        theme,
       };
       window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage quota or restricted-mode errors
     }
-  }, [requestText, analyzedText, analysis, demoMode, activeFilter]);
+  }, [requestText, analyzedText, analysis, demoMode, activeFilter, theme]);
 
   useEffect(() => {
     return () => {
@@ -144,7 +171,9 @@ export default function App() {
 
     setError(null);
     setNotice(null);
-    setHighlight(null);
+    setPinnedHighlight(null);
+    setHoveredHighlight(null);
+    setIsInputCollapsed(false);
     setIsLoading(true);
 
     try {
@@ -158,6 +187,7 @@ export default function App() {
       setAnalyzedText(textToAnalyze);
       setAnalysis(response.result);
       setActiveFilter('All');
+      setIsInputCollapsed(true);
     } catch (err) {
       setError(
         err instanceof Error
@@ -174,12 +204,20 @@ export default function App() {
     setError(null);
   };
 
+  const handleSelectSample = (sampleText: string) => {
+    setRequestText(sampleText);
+    setError(null);
+  };
+
   const handleClear = () => {
     setRequestText('');
     setAnalyzedText('');
     setAnalysis(null);
     setActiveFilter('All');
-    setHighlight(null);
+    setPinnedHighlight(null);
+    setHoveredHighlight(null);
+    setIsInputCollapsed(false);
+    setRightTab('edit');
     setError(null);
     setNotice(null);
     setRecentCopy(null);
@@ -191,7 +229,7 @@ export default function App() {
   };
 
   const handleSelectHighlight = (target: HighlightTarget) => {
-    setHighlight((current) =>
+    setPinnedHighlight((current) =>
       current && current.sourceId === target.sourceId ? null : target
     );
   };
@@ -333,270 +371,284 @@ export default function App() {
     }
   };
 
-  const summaryStats = analysis
-    ? {
-        confirmed: analysis.items.filter((i) => i.label === 'Confirmed').length,
-        unclear: analysis.items.filter((i) => i.label === 'Unclear').length,
-        missing: analysis.items.filter((i) => i.label === 'Missing').length,
-        questions: analysis.questions.length,
-      }
-    : undefined;
+  const activeHighlight = hoveredHighlight ?? pinnedHighlight;
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#09090B] text-slate-900 dark:text-zinc-100 transition-colors duration-200">
         <Header
           demoMode={demoMode}
           onToggleDemoMode={(next) => {
             setDemoMode(next);
             if (!next) setNotice(null);
           }}
+          theme={theme}
+          onToggleTheme={() =>
+            setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+          }
         />
 
-        {/* Subtle Architectural Top Band */}
-        <div className="relative flex-1">
+        {/* Workspace Canvas with Signature Top-Center Radial Aura */}
+        <div className="relative flex-1 overflow-x-clip">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-80 drafting-surface [mask-image:linear-gradient(to_bottom,black_20%,transparent_100%)]"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[440px] top-aura"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[340px] obsidian-grid [mask-image:radial-gradient(ellipse_70%_75%_at_50%_0%,black_20%,transparent_100%)]"
           />
 
-          <main className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-9 space-y-6 sm:space-y-8">
-            {/* Input Studio Section */}
+          <main className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
+            {/* Collapsible Command Input Studio */}
             <InputPanel
               requestText={requestText}
+              analyzedText={analyzedText}
               onChangeText={(value) => {
                 setRequestText(value);
                 if (error) setError(null);
               }}
               onAnalyze={() => handleAnalyze()}
               onTryExample={handleTryExample}
+              onSelectSample={handleSelectSample}
               onClear={handleClear}
               isLoading={isLoading}
+              hasAnalysis={Boolean(analysis)}
+              isCollapsed={isInputCollapsed}
+              onToggleCollapse={() => setIsInputCollapsed((prev) => !prev)}
               error={error}
               onDismissError={() => setError(null)}
               notice={notice}
               onDismissNotice={() => setNotice(null)}
             />
 
+            {/* Populated Flagship Workspace */}
             <AnimatePresence mode="wait">
-              {/* Loading Skeleton matching 5/7 split geometry */}
-              {isLoading && (
-                <motion.section
-                  key="loading-skeleton"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.22 }}
-                  aria-label="Analysing client request"
-                  className="grid grid-cols-1 lg:grid-cols-12 gap-6"
-                >
-                  <div className="lg:col-span-5 brief-card rounded-2xl p-6 space-y-4">
-                    <div className="h-5 w-40 bg-slate-200/80 rounded-md shimmer-bar" />
-                    <div className="h-3.5 w-60 bg-slate-100 rounded-md shimmer-bar" />
-                    <div className="space-y-2.5 pt-3">
-                      <div className="h-4 w-full bg-slate-100 rounded shimmer-bar" />
-                      <div className="h-4 w-11/12 bg-slate-100 rounded shimmer-bar" />
-                      <div className="h-4 w-5/6 bg-slate-100 rounded shimmer-bar" />
-                      <div className="h-4 w-3/4 bg-slate-100 rounded shimmer-bar" />
-                    </div>
-                  </div>
-                  <div className="lg:col-span-7 brief-card rounded-2xl p-6 space-y-4">
-                    <div className="h-5 w-48 bg-slate-200/80 rounded-md shimmer-bar" />
-                    <div className="h-10 w-full bg-slate-100 rounded-xl shimmer-bar" />
-                    <div className="space-y-3 pt-1">
-                      <div className="h-24 w-full bg-slate-100/90 rounded-xl shimmer-bar" />
-                      <div className="h-24 w-full bg-slate-100/90 rounded-xl shimmer-bar" />
-                      <div className="h-24 w-full bg-slate-100/90 rounded-xl shimmer-bar" />
-                    </div>
-                  </div>
-                </motion.section>
-              )}
-
-              {/* Editorial Empty State before first analysis */}
-              {!isLoading && !analysis && (
-                <motion.section
-                  key="empty-state"
-                  initial={{ opacity: 0, y: 12 }}
+              {analysis && (
+                <motion.div
+                  key="flagship-workspace"
+                  initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                  aria-label="How BriefReady works"
-                  className="brief-card rounded-2xl p-5 sm:p-8"
+                  transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                  className="space-y-5"
                 >
-                  <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-100">
-                    <div className="max-w-2xl">
-                      <p className="text-xs font-semibold text-indigo-600">
-                        Structured scoping workflow
-                      </p>
-                      <h2 className="mt-1 text-lg sm:text-xl font-bold text-slate-950">
-                        From messy client notes to an approved brief in three steps
-                      </h2>
-                      <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-                        Paste any raw message above to isolate confirmed scope, highlight vague
-                        expectations, and prepare clear follow-up questions before you quote or
-                        start building.
-                      </p>
-                    </div>
-
-                    <motion.button
-                      type="button"
-                      whileHover={{ x: 2 }}
-                      whileTap={{ scale: 0.985 }}
-                      onClick={() => {
-                        setRequestText(EXAMPLE_REQUEST);
-                        handleAnalyze(EXAMPLE_REQUEST);
-                      }}
-                      className="group inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200/90 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <span>Run Dental Clinic example</span>
-                      <ArrowRight
-                        className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                        aria-hidden="true"
-                      />
-                    </motion.button>
-                  </div>
-
-                  <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-                    {[
-                      {
-                        step: '01',
-                        icon: FileSearch,
-                        title: 'Audit ambiguity against quotes',
-                        body: 'Flags vague cues like "modern", "ASAP", or "soon" and links every Confirmed or Unclear card back to its exact wording.',
-                      },
-                      {
-                        step: '02',
-                        icon: CheckCircle2,
-                        title: 'Edit brief & deliverables inline',
-                        body: 'Refine scope, target dates, checklist items, and client questions directly on the page — every edit stays saved in your session.',
-                      },
-                      {
-                        step: '03',
-                        icon: ClipboardCheck,
-                        title: 'Copy clean briefs or questions',
-                        body: 'Export a formatted Markdown brief for your team or copy numbered questions ready to drop straight into WhatsApp or Email.',
-                      },
-                    ].map((card, i) => {
-                      const Icon = card.icon;
-                      return (
-                        <motion.div
-                          key={card.step}
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{
-                            duration: 0.28,
-                            delay: 0.06 + i * 0.06,
-                            ease: [0.16, 1, 0.3, 1],
-                          }}
-                          className="rounded-xl border border-slate-200/85 bg-slate-50/55 p-5 transition-colors hover:bg-white hover:border-slate-300/90"
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="w-9 h-9 rounded-lg bg-white border border-slate-200/90 text-indigo-600 flex items-center justify-center shadow-2xs">
-                              <Icon className="w-4 h-4" aria-hidden="true" />
-                            </div>
-                            <span className="font-mono text-xs font-medium text-slate-400 tabular-nums">
-                              {card.step}
-                            </span>
-                          </div>
-                          <h3 className="mt-4 text-sm font-semibold text-slate-950">
-                            {card.title}
-                          </h3>
-                          <p className="mt-1.5 text-xs sm:text-[13px] text-slate-600 leading-relaxed">
-                            {card.body}
-                          </p>
-                        </motion.div>
-                      );
-                    })}
-                  </div>
-                </motion.section>
-              )}
-
-              {/* Analysis Workspace */}
-              {!isLoading && analysis && (
-                <motion.div
-                  key="analysis-workspace"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.25 }}
-                  className="space-y-6 sm:space-y-8"
-                >
-                  {/* Top Overview & Copy Action Bar */}
-                  <ActionBar
-                    projectTitle={analysis.brief.title || analysis.projectTitle}
-                    onCopyFullBrief={handleCopyFullBrief}
-                    onCopyClientQuestions={handleCopyClientQuestions}
-                    recentCopy={recentCopy}
-                    stats={summaryStats}
+                  {/* 4-Card Bento Metrics Row with Clarity Score Ring */}
+                  <BentoMetrics
+                    items={analysis.items}
+                    activeFilter={activeFilter}
+                    onSelectFilter={setActiveFilter}
                   />
 
-                  {/* Split Review Screen: Side-by-side on desktop, stacked on 375px mobile */}
+                  {/* 3-Column Interactive Split Workspace */}
                   <section
-                    aria-label="Split requirement review"
-                    className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+                    aria-label="Interactive brief review workspace"
+                    className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-start"
                   >
-                    <div className="lg:col-span-5 min-w-0">
+                    {/* Left Column: Verbatim Source */}
+                    <div className="xl:col-span-3 min-w-0">
                       <OriginalRequestPanel
                         originalText={analyzedText || requestText}
-                        highlight={highlight}
-                        onClearHighlight={() => setHighlight(null)}
+                        highlight={activeHighlight}
+                        isPinned={Boolean(pinnedHighlight && !hoveredHighlight)}
+                        onClearHighlight={() => setPinnedHighlight(null)}
                       />
                     </div>
 
-                    <div className="lg:col-span-7 min-w-0">
+                    {/* Middle Column: Extracted Signals */}
+                    <div className="xl:col-span-4 min-w-0">
                       <RequirementBreakdown
                         items={analysis.items}
                         vagueTerms={analysis.vagueTerms}
                         activeFilter={activeFilter}
                         onFilterChange={setActiveFilter}
-                        activeHighlight={highlight}
+                        activeHighlight={activeHighlight}
+                        pinnedHighlight={pinnedHighlight}
                         onSelectHighlight={handleSelectHighlight}
+                        onHoverHighlight={setHoveredHighlight}
                       />
                     </div>
+
+                    {/* Right Column: Editable Brief & Live Send Preview */}
+                    <div className="xl:col-span-5 min-w-0">
+                      <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: 0.34,
+                          delay: 0.08,
+                          ease: [0.16, 1, 0.3, 1],
+                        }}
+                        className="obsidian-card rounded-2xl p-4 sm:p-5 min-w-0 space-y-5"
+                      >
+                        {/* Top Segmented Toggle + Quick Copy Controls */}
+                        <div className="space-y-3 pb-4 border-b border-slate-200/80 dark:border-white/10">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                                Deliverable Output
+                              </p>
+                              <h2 className="text-sm sm:text-base font-bold text-slate-950 dark:text-zinc-50 truncate">
+                                {analysis.brief.title || analysis.projectTitle}
+                              </h2>
+                            </div>
+
+                            {/* Compact Quick Copy Buttons */}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={handleCopyClientQuestions}
+                                className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/12 bg-white dark:bg-white/[0.04] text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
+                              >
+                                {recentCopy === 'questions' ? (
+                                  <Check
+                                    className="w-3.5 h-3.5 text-emerald-500"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <MessageSquareText
+                                    className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span>Copy Questions</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={handleCopyFullBrief}
+                                className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shadow-[0_0_16px_-4px_rgba(99,102,241,0.65)] transition-colors whitespace-nowrap cursor-pointer"
+                              >
+                                {recentCopy === 'brief' ? (
+                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                ) : (
+                                  <ClipboardCopy className="w-3.5 h-3.5" aria-hidden="true" />
+                                )}
+                                <span>Copy Full Brief</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Segmented Mode Switch: Edit Brief & Checklist vs Client Message Preview */}
+                          <div
+                            role="tablist"
+                            aria-label="Brief workspace mode"
+                            className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#09090B] border border-slate-200/80 dark:border-white/10"
+                          >
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={rightTab === 'edit'}
+                              onClick={() => setRightTab('edit')}
+                              className={`relative inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                                rightTab === 'edit'
+                                  ? 'text-indigo-700 dark:text-white'
+                                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-950 dark:hover:text-zinc-200'
+                              }`}
+                            >
+                              {rightTab === 'edit' && (
+                                <motion.span
+                                  layoutId="briefRightPanelTab"
+                                  transition={{
+                                    type: 'spring',
+                                    stiffness: 460,
+                                    damping: 34,
+                                  }}
+                                  aria-hidden="true"
+                                  className="absolute inset-0 rounded-lg bg-white dark:bg-[#1B1B22] shadow-xs ring-1 ring-slate-200/90 dark:ring-white/12"
+                                />
+                              )}
+                              <Edit3 className="w-3.5 h-3.5 relative z-10 shrink-0" aria-hidden="true" />
+                              <span className="relative z-10 truncate">
+                                Edit Brief &amp; Checklist
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={rightTab === 'preview'}
+                              onClick={() => setRightTab('preview')}
+                              className={`relative inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                                rightTab === 'preview'
+                                  ? 'text-indigo-700 dark:text-white'
+                                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-950 dark:hover:text-zinc-200'
+                              }`}
+                            >
+                              {rightTab === 'preview' && (
+                                <motion.span
+                                  layoutId="briefRightPanelTab"
+                                  transition={{
+                                    type: 'spring',
+                                    stiffness: 460,
+                                    damping: 34,
+                                  }}
+                                  aria-hidden="true"
+                                  className="absolute inset-0 rounded-lg bg-white dark:bg-[#1B1B22] shadow-xs ring-1 ring-slate-200/90 dark:ring-white/12"
+                                />
+                              )}
+                              <Send className="w-3.5 h-3.5 relative z-10 shrink-0" aria-hidden="true" />
+                              <span className="relative z-10 truncate">
+                                Client Message Preview
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Right Column Body */}
+                        <AnimatePresence mode="wait">
+                          {rightTab === 'edit' ? (
+                            <motion.div
+                              key="edit-brief-pane"
+                              initial={{ opacity: 0, y: 6 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -6 }}
+                              transition={{ duration: 0.18 }}
+                              className="space-y-5"
+                            >
+                              <EditableBrief
+                                brief={analysis.brief}
+                                onChangeField={handleBriefFieldChange}
+                              />
+
+                              <DeliverablesChecklist
+                                items={analysis.checklist}
+                                onToggleDone={handleToggleChecklistDone}
+                                onToggleTbc={handleToggleChecklistTbc}
+                                onUpdateText={handleUpdateChecklistText}
+                                onAddItem={handleAddDeliverable}
+                                onDeleteItem={handleDeleteDeliverable}
+                              />
+
+                              <ClientQuestions
+                                questions={analysis.questions}
+                                onUpdateQuestion={handleUpdateQuestion}
+                                onDismissQuestion={handleDismissQuestion}
+                                onAddQuestion={handleAddQuestion}
+                              />
+                            </motion.div>
+                          ) : (
+                            <ClientMessagePreview
+                              analysis={analysis}
+                              onCopyFullBrief={handleCopyFullBrief}
+                              onCopyClientQuestions={handleCopyClientQuestions}
+                              recentCopy={recentCopy}
+                            />
+                          )}
+                        </AnimatePresence>
+                      </motion.div>
+                    </div>
                   </section>
-
-                  {/* Editable Draft Brief */}
-                  <EditableBrief
-                    brief={analysis.brief}
-                    onChangeField={handleBriefFieldChange}
-                  />
-
-                  {/* Deliverables Checklist & Prioritised Client Questions */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-                    <DeliverablesChecklist
-                      items={analysis.checklist}
-                      onToggleDone={handleToggleChecklistDone}
-                      onToggleTbc={handleToggleChecklistTbc}
-                      onUpdateText={handleUpdateChecklistText}
-                      onAddItem={handleAddDeliverable}
-                      onDeleteItem={handleDeleteDeliverable}
-                    />
-
-                    <ClientQuestions
-                      questions={analysis.questions}
-                      onUpdateQuestion={handleUpdateQuestion}
-                      onDismissQuestion={handleDismissQuestion}
-                      onAddQuestion={handleAddQuestion}
-                    />
-                  </div>
-
-                  {/* Bottom Copy Action Bar for effortless export after editing */}
-                  <ActionBar
-                    projectTitle={analysis.brief.title || analysis.projectTitle}
-                    onCopyFullBrief={handleCopyFullBrief}
-                    onCopyClientQuestions={handleCopyClientQuestions}
-                    recentCopy={recentCopy}
-                  />
                 </motion.div>
               )}
             </AnimatePresence>
           </main>
         </div>
 
-        <footer className="border-t border-slate-200/85 bg-white mt-10">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-500">
+        <footer className="border-t border-slate-200/80 dark:border-white/10 bg-white/60 dark:bg-[#09090B]/80 mt-8">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-500 dark:text-zinc-500">
             <p>BriefReady — Structured client brief drafting workspace.</p>
-            <p>Edits are saved automatically in your current browser session.</p>
+            <p>All inline edits are saved automatically in your browser session.</p>
           </div>
         </footer>
 

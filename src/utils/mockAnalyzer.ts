@@ -9,6 +9,30 @@ import {
 export const EXAMPLE_REQUEST =
   "Hi! We need a modern website for our dental clinic ASAP. It should have a home page, list of treatments, doctor profiles, and an appointment booking form. We'll share the clinic photos and text soon. Keep it simple and mobile-friendly.";
 
+export interface SamplePrompt {
+  id: string;
+  label: string;
+  text: string;
+}
+
+export const SAMPLE_REQUESTS: SamplePrompt[] = [
+  {
+    id: 'dental',
+    label: 'Dental Clinic',
+    text: EXAMPLE_REQUEST,
+  },
+  {
+    id: 'vague-one-liner',
+    label: 'Vague 1-Liner',
+    text: "Hey! Need a sleek, modern web app for our fitness coaching studio ASAP — keep it super simple and user-friendly with online booking, client profiles, payments, etc. We'll send branding and photos soon.",
+  },
+  {
+    id: 'ecommerce',
+    label: 'E-Commerce App',
+    text: "Hi team, we want to launch an online store for our handmade ceramics studio quickly. It needs a home page, product catalog, shopping cart, Stripe payments checkout, and a clean about us page. Keep it minimal and mobile-friendly — we'll share product photography and descriptions soon.",
+  },
+];
+
 const TBC = 'To be confirmed';
 
 function buildDentalClinicMock(): AnalysisResult {
