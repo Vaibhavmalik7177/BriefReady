@@ -48,7 +48,7 @@ export function Sidebar({
   const isDark = theme === 'dark';
 
   const renderSidebarBody = (isRail: boolean, isMobileDrawer: boolean) => (
-    <div className="h-full flex flex-col justify-between bg-slate-100/85 dark:bg-[#08080B] border-r border-slate-200/90 dark:border-white/[0.08] select-none transition-colors duration-200">
+    <div className="h-full flex flex-col justify-between bg-white/75 dark:bg-slate-900/55 backdrop-blur-xl border-r border-slate-200/80 dark:border-white/15 select-none transition-colors duration-200">
       {/* Top Zone: Menu Toggle + Brand + New Brief Pill */}
       <div className={`p-3 space-y-4 ${isRail ? 'items-center flex flex-col' : ''}`}>
         <div

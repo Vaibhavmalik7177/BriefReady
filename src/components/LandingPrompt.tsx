@@ -137,19 +137,6 @@ export function LandingPrompt({
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
       className="relative flex-1 flex flex-col justify-between px-4 sm:px-6 lg:px-8 pt-8 sm:pt-14 pb-8 sm:pb-10"
     >
-      {/* Atmospheric Upper Radial Glow + Architectural 24px Blueprint Grid */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-      >
-        <motion.div
-          animate={{ scale: [1, 1.06, 1], opacity: [0.85, 1, 0.85] }}
-          transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute left-1/2 -top-24 -translate-x-1/2 w-[760px] max-w-[115vw] h-[380px] rounded-full bg-gradient-to-b from-violet-500/15 via-indigo-500/10 to-transparent dark:from-violet-900/30 dark:via-indigo-950/15 dark:to-transparent blur-3xl"
-        />
-        <div className="absolute inset-x-0 top-0 h-[560px] cosmic-grid [mask-image:radial-gradient(ellipse_75%_68%_at_50%_18%,black_15%,transparent_100%)]" />
-      </div>
-
       {/* Main Centered Hero Stage */}
       <div className="relative z-10 w-full max-w-[1260px] mx-auto my-auto space-y-8">
         {/* Top Rotating-Border Badge + Headline */}
@@ -163,9 +150,9 @@ export function LandingPrompt({
             <div className="relative inline-flex overflow-hidden rounded-full p-[1px] shadow-[0_0_24px_-6px_rgba(139,92,246,0.45)]">
               <span
                 aria-hidden="true"
-                className="pill-border-spin absolute inset-[-180%] bg-[conic-gradient(from_90deg_at_50%_50%,#6366f1_0%,#a855f7_35%,rgba(255,255,255,0.12)_55%,#6366f1_100%)]"
+                className="pill-border-spin absolute inset-[-180%] bg-[conic-gradient(from_90deg_at_50%_50%,#6366f1_0%,#a855f7_35%,rgba(255,255,255,0.14)_55%,#6366f1_100%)]"
               />
-              <span className="relative inline-flex items-center gap-1.5 rounded-full bg-white/95 dark:bg-[#09090D]/95 backdrop-blur-md px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-indigo-700 dark:text-indigo-300">
+              <span className="relative inline-flex items-center gap-1.5 rounded-full bg-white/85 dark:bg-slate-900/75 backdrop-blur-xl px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-indigo-700 dark:text-indigo-200">
                 <Sparkles
                   className="w-3.5 h-3.5 text-violet-500 dark:text-violet-400 shrink-0"
                   aria-hidden="true"
@@ -175,7 +162,7 @@ export function LandingPrompt({
             </div>
           </motion.div>
 
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-slate-950 dark:text-zinc-50 leading-[1.1]">
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-800 dark:from-white dark:via-slate-100 dark:to-indigo-200 bg-clip-text text-transparent leading-[1.12] pb-0.5">
             What did your client ask for?
           </h1>
 
@@ -196,7 +183,7 @@ export function LandingPrompt({
 
           {/* Central Elevated Glass Hero Prompt Box */}
           <div className="w-full max-w-3xl mx-auto space-y-3 min-w-0">
-            <div className="relative rounded-3xl bg-white/90 dark:bg-[#0C0C10]/90 backdrop-blur-xl border border-slate-200/95 dark:border-white/10 hover:border-violet-500/35 dark:hover:border-violet-500/35 transition-all duration-500 shadow-[0_14px_40px_-18px_rgba(15,23,42,0.15),0_0_50px_-14px_rgba(139,92,246,0.16)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_0_56px_-12px_rgba(139,92,246,0.22)] focus-within:border-violet-500/70 dark:focus-within:border-violet-400/60 focus-within:shadow-[0_0_0_4px_rgba(139,92,246,0.14),0_0_64px_-12px_rgba(139,92,246,0.3)] overflow-hidden">
+            <div className="relative rounded-3xl bg-white/75 dark:bg-slate-900/55 backdrop-blur-xl border border-slate-200/80 dark:border-white/15 hover:border-violet-500/40 dark:hover:border-violet-400/40 transition-all duration-500 shadow-[0_14px_40px_-18px_rgba(79,70,229,0.16),0_0_50px_-14px_rgba(139,92,246,0.16)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_0_56px_-12px_rgba(99,102,241,0.28)] focus-within:border-indigo-500/70 dark:focus-within:border-indigo-400/70 focus-within:shadow-[0_0_0_4px_rgba(99,102,241,0.16),0_0_64px_-12px_rgba(139,92,246,0.32)] overflow-hidden">
               {/* Inline Laser-Scan Loading Overlay */}
               <AnimatePresence>
                 {isLoading && (
@@ -279,11 +266,7 @@ export function LandingPrompt({
                       onClick={onAnalyze}
                       disabled={isLoading}
                       title="Analyse Request (⌘+Enter or Ctrl+Enter)"
-                      className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer disabled:cursor-not-allowed ${
-                        hasText || isLoading
-                          ? 'bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-[0_0_26px_-4px_rgba(139,92,246,0.75)] hover:shadow-[0_0_32px_-2px_rgba(139,92,246,0.9)]'
-                          : 'bg-indigo-600/90 hover:bg-indigo-600 text-white shadow-[0_0_20px_-6px_rgba(99,102,241,0.55)]'
-                      }`}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer disabled:cursor-not-allowed bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40"
                     >
                       {isLoading ? (
                         <>

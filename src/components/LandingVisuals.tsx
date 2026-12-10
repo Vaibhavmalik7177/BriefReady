@@ -23,7 +23,7 @@ export function ChaosFloatingCard() {
       }}
       whileHover={{ y: -8, scale: 1.02 }}
       aria-hidden="true"
-      className="relative rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white/80 dark:bg-[#0D0D12]/80 backdrop-blur-xl p-3.5 shadow-[0_12px_36px_-16px_rgba(15,23,42,0.18)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_20px_44px_-18px_rgba(0,0,0,0.9)] select-none"
+      className="relative rounded-2xl border border-slate-200/80 dark:border-white/15 bg-white/75 dark:bg-slate-900/55 backdrop-blur-xl p-3.5 shadow-[0_12px_36px_-16px_rgba(79,70,229,0.14)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_20px_44px_-18px_rgba(2,6,23,0.85)] select-none"
     >
       {/* Subtle Rose Ambient Edge Glow */}
       <div className="pointer-events-none absolute -top-6 -left-6 w-24 h-24 rounded-full bg-rose-500/12 dark:bg-rose-500/18 blur-2xl" />
@@ -98,7 +98,7 @@ export function ClarityFloatingCard() {
       }}
       whileHover={{ y: -8, scale: 1.02 }}
       aria-hidden="true"
-      className="relative rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white/80 dark:bg-[#0D0D12]/80 backdrop-blur-xl p-3.5 shadow-[0_12px_36px_-16px_rgba(15,23,42,0.18)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_20px_44px_-18px_rgba(0,0,0,0.9)] select-none"
+      className="relative rounded-2xl border border-slate-200/80 dark:border-white/15 bg-white/75 dark:bg-slate-900/55 backdrop-blur-xl p-3.5 shadow-[0_12px_36px_-16px_rgba(79,70,229,0.14)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_20px_44px_-18px_rgba(2,6,23,0.85)] select-none"
     >
       {/* Subtle Emerald Ambient Edge Glow */}
       <div className="pointer-events-none absolute -top-6 -right-6 w-24 h-24 rounded-full bg-emerald-500/12 dark:bg-emerald-500/18 blur-2xl" />
