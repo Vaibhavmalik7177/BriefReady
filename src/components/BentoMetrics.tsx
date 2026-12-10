@@ -120,7 +120,7 @@ export function BentoMetrics({
         whileTap={{ scale: 0.99 }}
         onClick={() => onSelectFilter('All')}
         aria-pressed={activeFilter === 'All'}
-        className={`relative overflow-hidden obsidian-card rounded-2xl p-4 sm:p-5 text-left flex items-center gap-4 transition-all cursor-pointer ${
+        className={`relative overflow-hidden obsidian-card rounded-2xl p-4 sm:p-5 text-left flex items-center gap-4 transition-colors transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer ${
           activeFilter === 'All'
             ? 'border-indigo-500/60 dark:border-indigo-400/50 ring-2 ring-indigo-500/15'
             : 'hover:border-indigo-400/50 dark:hover:border-white/20'
@@ -128,7 +128,7 @@ export function BentoMetrics({
       >
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute -top-10 -left-10 w-36 h-36 rounded-full bg-gradient-to-br ${clarityMeta.glowClass} blur-xl`}
+          className={`pointer-events-none absolute -top-10 -left-10 w-36 h-36 rounded-full bg-radial ${clarityMeta.glowClass}`}
         />
 
         {/* Animated SVG Radial Progress Gauge */}
@@ -201,7 +201,7 @@ export function BentoMetrics({
             whileTap={{ scale: 0.99 }}
             onClick={() => toggleFilter(tile.label)}
             aria-pressed={isActive}
-            className={`group relative overflow-hidden obsidian-card rounded-2xl p-4 sm:p-5 text-left flex flex-col justify-between gap-3 transition-all cursor-pointer ${
+            className={`group relative overflow-hidden obsidian-card rounded-2xl p-4 sm:p-5 text-left flex flex-col justify-between gap-3 transition-colors transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer ${
               isActive ? tile.activeRing : tile.hoverBorder
             }`}
           >

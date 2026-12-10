@@ -324,7 +324,7 @@ export function RequirementBreakdown({
                       onMouseEnter={() => onHoverHighlight(target)}
                       onMouseLeave={() => onHoverHighlight(null)}
                       aria-pressed={isPinned}
-                      className={`group w-full text-left rounded-xl border p-3.5 transition-all duration-150 cursor-pointer ${
+                      className={`group w-full text-left rounded-xl border p-3.5 transition-colors duration-150 cursor-pointer ${
                         isActive
                           ? 'border-amber-400/80 dark:border-amber-400/55 bg-amber-50/40 dark:bg-amber-400/[0.06] shadow-[0_0_0_2px_rgba(245,158,11,0.14)]'
                           : 'border-slate-200/90 dark:border-white/10 bg-white dark:bg-white/[0.02] hover:border-indigo-400/60 dark:hover:border-white/20 hover:bg-slate-50/80 dark:hover:bg-white/[0.04]'

@@ -147,7 +147,7 @@ export function EditableBrief({ brief, onChangeField }: EditableBriefProps) {
                   rows={field.rows || 3}
                   placeholder={field.placeholder}
                   onChange={(e) => onChangeField(field.key, e.target.value)}
-                  className={`w-full rounded-xl border px-3 py-2 text-xs sm:text-[13px] leading-relaxed transition-all duration-150 resize-y focus:border-indigo-500 dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-[#0B0B0F] focus:shadow-[0_0_0_3px_rgba(99,102,241,0.14)] focus:outline-none ${
+                  className={`w-full rounded-xl border px-3 py-2 text-xs sm:text-[13px] leading-relaxed transition-colors duration-150 resize-y focus:border-indigo-500 dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-[#0B0B0F] focus:ring-2 focus:ring-indigo-500/20 focus:outline-none ${
                     tbc
                       ? 'border-amber-300/90 dark:border-amber-400/30 bg-amber-50/50 dark:bg-amber-400/[0.06] text-amber-950 dark:text-amber-200'
                       : 'border-slate-200/95 dark:border-white/10 bg-slate-50/70 dark:bg-[#09090B]/80 text-slate-900 dark:text-zinc-100 hover:border-slate-300 dark:hover:border-white/20'
@@ -160,7 +160,7 @@ export function EditableBrief({ brief, onChangeField }: EditableBriefProps) {
                   value={value}
                   placeholder={field.placeholder}
                   onChange={(e) => onChangeField(field.key, e.target.value)}
-                  className={`w-full min-h-[38px] rounded-xl border px-3 py-1.5 text-xs sm:text-[13px] transition-all duration-150 focus:border-indigo-500 dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-[#0B0B0F] focus:shadow-[0_0_0_3px_rgba(99,102,241,0.14)] focus:outline-none ${
+                  className={`w-full min-h-[38px] rounded-xl border px-3 py-1.5 text-xs sm:text-[13px] transition-colors duration-150 focus:border-indigo-500 dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-[#0B0B0F] focus:ring-2 focus:ring-indigo-500/20 focus:outline-none ${
                     isTitle
                       ? 'font-semibold text-slate-950 dark:text-zinc-50 border-slate-200/95 dark:border-white/10 bg-slate-50/70 dark:bg-[#09090B]/80 hover:border-slate-300 dark:hover:border-white/20'
                       : tbc

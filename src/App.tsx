@@ -378,19 +378,12 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen flex bg-gradient-to-br from-slate-50 via-indigo-50/70 to-violet-50/60 dark:from-[#0B0F19] dark:via-[#13112B] dark:to-[#090D16] text-slate-900 dark:text-zinc-100 transition-colors duration-300 overflow-x-clip">
-        {/* Global Multi-Layered Aurora Orbs + Faint Dot-Grid Texture */}
+      <div className="relative min-h-screen flex bg-gradient-to-br from-slate-50 via-indigo-50/70 to-violet-50/60 dark:from-[#0B0F19] dark:via-[#13112B] dark:to-[#090D16] text-slate-900 dark:text-zinc-100 overflow-x-clip">
+        {/* Global Pure-CSS Aurora Orbs + Faint Dot-Grid Texture (Zero GPU Blur) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+          className="pointer-events-none fixed inset-0 z-0 aurora-orbs"
         >
-          {/* Top-left indigo orb */}
-          <div className="absolute -top-28 -left-24 w-[520px] h-[520px] rounded-full bg-indigo-300/35 dark:bg-indigo-600/25 blur-[120px]" />
-          {/* Top-right violet/fuchsia orb */}
-          <div className="absolute -top-20 -right-24 w-[540px] h-[540px] rounded-full bg-violet-300/30 dark:bg-violet-600/20 blur-[130px]" />
-          {/* Bottom-center cyan/blue orb */}
-          <div className="absolute -bottom-36 left-1/2 -translate-x-1/2 w-[640px] h-[440px] rounded-full bg-sky-300/30 dark:bg-sky-500/15 blur-[120px]" />
-          {/* Crisp faint architectural dot-grid over gradient */}
           <div className="absolute inset-0 cosmic-grid opacity-80" />
         </div>
 
@@ -421,7 +414,7 @@ export default function App() {
         <div className="relative z-10 flex-1 min-w-0 flex flex-col overflow-x-clip">
           {/* Mobile Minimal Top Bar on Screen 1 (Sidebar Trigger Only) */}
           {!analysis && (
-            <header className="lg:hidden sticky top-0 z-20 px-4 py-3 flex items-center justify-between bg-white/75 dark:bg-slate-900/55 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/15">
+            <header className="lg:hidden sticky top-0 z-20 px-4 py-3 flex items-center justify-between bg-white/90 dark:bg-slate-900/85 backdrop-blur-sm border-b border-slate-200/80 dark:border-white/15">
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(true)}
@@ -471,7 +464,7 @@ export default function App() {
                 className="relative z-10 flex-1 flex flex-col min-w-0"
               >
                 {/* Slim Workspace Header Bar */}
-                <header className="sticky top-0 z-20 bg-white/75 dark:bg-slate-900/55 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/15">
+                <header className="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/85 backdrop-blur-sm border-b border-slate-200/80 dark:border-white/15">
                   <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                       {/* Mobile Sidebar Trigger */}

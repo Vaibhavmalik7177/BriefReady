@@ -48,7 +48,7 @@ export function Sidebar({
   const isDark = theme === 'dark';
 
   const renderSidebarBody = (isRail: boolean, isMobileDrawer: boolean) => (
-    <div className="h-full flex flex-col justify-between bg-white/75 dark:bg-slate-900/55 backdrop-blur-xl border-r border-slate-200/80 dark:border-white/15 select-none transition-colors duration-200">
+    <div className="h-full flex flex-col justify-between bg-white/90 dark:bg-slate-900/85 backdrop-blur-sm border-r border-slate-200/80 dark:border-white/15 select-none">
       {/* Top Zone: Menu Toggle + Brand + New Brief Pill */}
       <div className={`p-3 space-y-4 ${isRail ? 'items-center flex flex-col' : ''}`}>
         <div
@@ -107,7 +107,7 @@ export function Sidebar({
           }}
           title="New Brief"
           aria-label="New Brief"
-          className={`inline-flex items-center justify-center gap-2.5 rounded-full font-semibold text-sm transition-all cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-2.5 rounded-full font-semibold text-sm transition-colors cursor-pointer ${
             isRail
               ? 'w-10 h-10 bg-indigo-600 hover:bg-indigo-500 text-white shadow-[0_0_18px_-4px_rgba(99,102,241,0.65)]'
               : 'w-full min-h-[42px] px-4 py-2.5 bg-white dark:bg-[#17171C] hover:bg-slate-50 dark:hover:bg-[#1E1E26] text-slate-900 dark:text-zinc-100 border border-slate-200/90 dark:border-white/10 shadow-xs'
@@ -270,7 +270,7 @@ export function Sidebar({
       {/* Desktop Persistent Collapsible Sidebar (260px -> 64px icon rail) */}
       <aside
         aria-label="Primary sidebar navigation"
-        className={`hidden lg:block shrink-0 h-screen sticky top-0 transition-[width] duration-200 ease-out ${
+        className={`hidden lg:block shrink-0 h-screen sticky top-0 ${
           collapsed ? 'w-[64px]' : 'w-[260px]'
         }`}
       >
@@ -286,10 +286,10 @@ export function Sidebar({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
+              transition={{ duration: 0.16 }}
               onClick={onCloseMobile}
               aria-hidden="true"
-              className="fixed inset-0 bg-black/55 backdrop-blur-xs"
+              className="fixed inset-0 bg-black/55"
             />
             <motion.aside
               key="mobile-drawer"

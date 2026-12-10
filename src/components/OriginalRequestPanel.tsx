@@ -163,7 +163,7 @@ export function OriginalRequestPanel({
                       <mark
                         key={`${highlight?.sourceId}-${seg.lineNumber}-${localStart}`}
                         ref={isFirstMatchLine ? markRef : undefined}
-                        className="bg-amber-300/90 dark:bg-amber-400/25 text-slate-950 dark:text-amber-100 rounded px-1 py-0.5 ring-1 ring-amber-500/80 dark:ring-amber-400/75 shadow-[0_0_16px_rgba(245,158,11,0.35)] font-medium quote-highlight-pulse"
+                        className="bg-amber-300/90 dark:bg-amber-400/25 text-slate-950 dark:text-amber-100 rounded px-1 py-0.5 ring-1 ring-amber-500/80 dark:ring-amber-400/75 font-medium quote-highlight-pop"
                       >
                         {seg.text.slice(localStart, localEnd)}
                       </mark>

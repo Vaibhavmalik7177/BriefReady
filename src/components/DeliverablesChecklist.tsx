@@ -108,7 +108,7 @@ export function DeliverablesChecklist({
                     />
                     <label
                       htmlFor={checkboxId}
-                      className={`w-4.5 h-4.5 rounded-md border flex items-center justify-center cursor-pointer transition-all duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 peer-focus-visible:ring-offset-2 dark:peer-focus-visible:ring-offset-[#111114] ${
+                      className={`w-4.5 h-4.5 rounded-md border flex items-center justify-center cursor-pointer transition-colors duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 peer-focus-visible:ring-offset-2 dark:peer-focus-visible:ring-offset-[#111114] ${
                         item.done
                           ? 'bg-indigo-600 dark:bg-indigo-500 border-indigo-600 dark:border-indigo-500 text-white'
                           : 'bg-white dark:bg-transparent border-slate-300 dark:border-white/25 hover:border-indigo-500 dark:hover:border-indigo-400 text-transparent'

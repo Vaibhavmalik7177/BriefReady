@@ -1,4 +1,4 @@
-import { KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { KeyboardEvent, useEffect, useRef } from 'react';
 import {
   AlertCircle,
   Loader2,
@@ -26,12 +26,6 @@ interface LandingPromptProps {
   error: string | null;
   onDismissError: () => void;
 }
-
-const TYPING_PLACEHOLDERS = [
-  "Hi! We need a modern website for our dental clinic ASAP with doctor profiles and booking...",
-  "Hey, can you build a sleek mobile app with payments soon? Keep it simple and clean...",
-  "We want to revamp our online store quickly — we'll send product photos and copy later...",
-];
 
 const QUICK_TRY_META = [
   {
@@ -63,15 +57,9 @@ export function LandingPrompt({
   onDismissError,
 }: LandingPromptProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const [isFocused, setIsFocused] = useState(false);
-  const [placeholderIndex, setPlaceholderIndex] = useState(0);
-  const [typedLength, setTypedLength] = useState(0);
-  const [isDeleting, setIsDeleting] = useState(false);
-
   const charCount = requestText.length;
-  const hasText = requestText.trim().length > 0;
 
-  // Auto-expand textarea height smoothly
+  // Auto-expand textarea height smoothly only when text changes
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -79,35 +67,6 @@ export function LandingPrompt({
     const nextHeight = Math.min(Math.max(el.scrollHeight, 100), 280);
     el.style.height = `${nextHeight}px`;
   }, [requestText]);
-
-  // Subtle animated placeholder typing loop when empty and idle
-  useEffect(() => {
-    if (requestText.length > 0 || isFocused || isLoading) return;
-
-    const currentPhrase = TYPING_PLACEHOLDERS[placeholderIndex];
-    let delay = isDeleting ? 22 : 38;
-
-    if (!isDeleting && typedLength === currentPhrase.length) {
-      delay = 1900;
-    } else if (isDeleting && typedLength === 0) {
-      delay = 320;
-    }
-
-    const timer = window.setTimeout(() => {
-      if (!isDeleting && typedLength < currentPhrase.length) {
-        setTypedLength((prev) => prev + 1);
-      } else if (!isDeleting && typedLength === currentPhrase.length) {
-        setIsDeleting(true);
-      } else if (isDeleting && typedLength > 0) {
-        setTypedLength((prev) => prev - 1);
-      } else {
-        setIsDeleting(false);
-        setPlaceholderIndex((prev) => (prev + 1) % TYPING_PLACEHOLDERS.length);
-      }
-    }, delay);
-
-    return () => window.clearTimeout(timer);
-  }, [requestText, isFocused, isLoading, placeholderIndex, typedLength, isDeleting]);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isLoading) {
@@ -123,36 +82,27 @@ export function LandingPrompt({
     });
   };
 
-  const animatedPlaceholder = TYPING_PLACEHOLDERS[placeholderIndex].slice(
-    0,
-    typedLength
-  );
-
   return (
     <motion.div
       key="screen-1-landing"
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10, scale: 0.99 }}
-      transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
       className="relative flex-1 flex flex-col justify-between px-4 sm:px-6 lg:px-8 pt-8 sm:pt-14 pb-8 sm:pb-10"
     >
       {/* Main Centered Hero Stage */}
       <div className="relative z-10 w-full max-w-[1260px] mx-auto my-auto space-y-8">
-        {/* Top Rotating-Border Badge + Headline */}
+        {/* Top Gradient-Border Pill Badge + Headline */}
         <div className="text-center space-y-4 max-w-2xl mx-auto">
           <motion.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
             className="inline-flex items-center justify-center"
           >
-            <div className="relative inline-flex overflow-hidden rounded-full p-[1px] shadow-[0_0_24px_-6px_rgba(139,92,246,0.45)]">
-              <span
-                aria-hidden="true"
-                className="pill-border-spin absolute inset-[-180%] bg-[conic-gradient(from_90deg_at_50%_50%,#6366f1_0%,#a855f7_35%,rgba(255,255,255,0.14)_55%,#6366f1_100%)]"
-              />
-              <span className="relative inline-flex items-center gap-1.5 rounded-full bg-white/85 dark:bg-slate-900/75 backdrop-blur-xl px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-indigo-700 dark:text-indigo-200">
+            <div className="inline-flex rounded-full p-[1px] bg-gradient-to-r from-indigo-500/70 via-violet-500/70 to-sky-400/60 shadow-[0_4px_20px_-6px_rgba(99,102,241,0.45)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 dark:bg-slate-900/90 px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-indigo-700 dark:text-indigo-200">
                 <Sparkles
                   className="w-3.5 h-3.5 text-violet-500 dark:text-violet-400 shrink-0"
                   aria-hidden="true"
@@ -183,8 +133,8 @@ export function LandingPrompt({
 
           {/* Central Elevated Glass Hero Prompt Box */}
           <div className="w-full max-w-3xl mx-auto space-y-3 min-w-0">
-            <div className="relative rounded-3xl bg-white/75 dark:bg-slate-900/55 backdrop-blur-xl border border-slate-200/80 dark:border-white/15 hover:border-violet-500/40 dark:hover:border-violet-400/40 transition-all duration-500 shadow-[0_14px_40px_-18px_rgba(79,70,229,0.16),0_0_50px_-14px_rgba(139,92,246,0.16)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_0_56px_-12px_rgba(99,102,241,0.28)] focus-within:border-indigo-500/70 dark:focus-within:border-indigo-400/70 focus-within:shadow-[0_0_0_4px_rgba(99,102,241,0.16),0_0_64px_-12px_rgba(139,92,246,0.32)] overflow-hidden">
-              {/* Inline Laser-Scan Loading Overlay */}
+            <div className="relative rounded-3xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-sm border border-slate-200/85 dark:border-white/15 hover:border-violet-500/40 dark:hover:border-violet-400/40 transition-colors duration-200 shadow-[0_14px_40px_-18px_rgba(79,70,229,0.16),0_0_46px_-14px_rgba(139,92,246,0.16)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_0_52px_-14px_rgba(99,102,241,0.28)] focus-within:border-indigo-500/75 dark:focus-within:border-indigo-400/70 focus-within:ring-2 focus-within:ring-indigo-500/20 overflow-hidden">
+              {/* Inline Laser-Scan Loading Overlay (active only while analysing) */}
               <AnimatePresence>
                 {isLoading && (
                   <motion.div
@@ -192,11 +142,11 @@ export function LandingPrompt({
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 0.18 }}
+                    transition={{ duration: 0.16 }}
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-3xl bg-violet-500/[0.04] dark:bg-violet-500/[0.08]"
                   >
-                    <div className="laser-scan-beam w-full h-24 bg-gradient-to-b from-transparent via-violet-500/25 dark:via-violet-400/30 to-transparent border-b border-violet-500/75 dark:border-violet-400/80 shadow-[0_6px_28px_rgba(139,92,246,0.5)]" />
+                    <div className="laser-scan-beam w-full h-24 bg-gradient-to-b from-transparent via-violet-500/25 dark:via-violet-400/30 to-transparent border-b border-violet-500/75 dark:border-violet-400/80" />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -206,36 +156,17 @@ export function LandingPrompt({
                   Paste your client request message
                 </label>
 
-                {/* Textarea with Animated Typing Placeholder Layer */}
-                <div className="relative">
-                  {!hasText && !isFocused && !isLoading && (
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 px-1.5 py-1 text-[15px] sm:text-base leading-relaxed text-slate-400 dark:text-zinc-500 select-none overflow-hidden"
-                    >
-                      <span>{animatedPlaceholder}</span>
-                      <span className="typing-cursor inline-block w-[2px] h-[1.05em] bg-violet-500/80 align-middle ml-0.5 rounded-full" />
-                    </div>
-                  )}
-
-                  <textarea
-                    ref={textareaRef}
-                    id="landing-client-request"
-                    value={requestText}
-                    onChange={(e) => onChangeText(e.target.value)}
-                    onFocus={() => setIsFocused(true)}
-                    onBlur={() => setIsFocused(false)}
-                    onKeyDown={handleKeyDown}
-                    disabled={isLoading}
-                    rows={3}
-                    placeholder={
-                      isFocused
-                        ? 'Paste a client email, WhatsApp message, or discovery call notes...'
-                        : ''
-                    }
-                    className="relative z-10 w-full min-h-[100px] max-h-[280px] bg-transparent px-1.5 py-1 text-[15px] sm:text-base leading-relaxed text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none disabled:opacity-60 resize-none"
-                  />
-                </div>
+                <textarea
+                  ref={textareaRef}
+                  id="landing-client-request"
+                  value={requestText}
+                  onChange={(e) => onChangeText(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  disabled={isLoading}
+                  rows={3}
+                  placeholder="Paste a messy client email, WhatsApp note, or Slack message (e.g. 'We need a modern website for our dental clinic ASAP...')"
+                  className="w-full min-h-[100px] max-h-[280px] bg-transparent px-1.5 py-1 text-[15px] sm:text-base leading-relaxed text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none disabled:opacity-60 resize-none"
+                />
 
                 {/* Integrated Bottom Bar Inside the Prompt Box */}
                 <div className="mt-3 pt-3 border-t border-slate-200/75 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5">
@@ -260,13 +191,12 @@ export function LandingPrompt({
 
                     <motion.button
                       type="button"
-                      whileHover={isLoading ? undefined : { scale: 1.025, y: -1 }}
                       whileTap={isLoading ? undefined : { scale: 0.97 }}
-                      transition={{ duration: 0.14 }}
+                      transition={{ duration: 0.12 }}
                       onClick={onAnalyze}
                       disabled={isLoading}
                       title="Analyse Request (⌘+Enter or Ctrl+Enter)"
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer disabled:cursor-not-allowed bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-transform transition-colors duration-150 hover:-translate-y-0.5 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-lg shadow-indigo-500/25"
                     >
                       {isLoading ? (
                         <>
@@ -327,17 +257,15 @@ export function LandingPrompt({
                 const isSelected = requestText.trim() === item.text.trim();
 
                 return (
-                  <motion.button
+                  <button
                     key={item.id}
                     type="button"
-                    whileHover={{ y: -1.5 }}
-                    whileTap={{ scale: 0.98 }}
                     disabled={isLoading}
                     onClick={() => handleSuggestionClick(item.text)}
-                    className={`inline-flex items-center gap-2 min-h-[38px] px-3.5 py-2 rounded-full text-xs sm:text-[13px] font-medium border backdrop-blur-md transition-all cursor-pointer disabled:opacity-50 ${
+                    className={`inline-flex items-center gap-2 min-h-[38px] px-3.5 py-2 rounded-full text-xs sm:text-[13px] font-medium border transition-colors transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer disabled:opacity-50 ${
                       isSelected
-                        ? 'border-violet-500/60 bg-violet-500/12 dark:bg-violet-500/15 text-violet-800 dark:text-violet-200'
-                        : 'border-slate-200/90 dark:border-white/10 bg-white/70 dark:bg-white/[0.03] text-slate-700 dark:text-zinc-300 hover:border-violet-400/60 dark:hover:border-violet-500/40 hover:bg-white dark:hover:bg-white/[0.06] hover:text-slate-950 dark:hover:text-white'
+                        ? 'border-violet-500/60 bg-violet-500/15 text-violet-800 dark:text-violet-200'
+                        : 'border-slate-200/90 dark:border-white/12 bg-white/85 dark:bg-slate-900/75 text-slate-700 dark:text-zinc-300 hover:border-violet-400/60 dark:hover:border-violet-500/40 hover:bg-white dark:hover:bg-slate-900/95 hover:text-slate-950 dark:hover:text-white'
                     }`}
                   >
                     <Icon
@@ -345,7 +273,7 @@ export function LandingPrompt({
                       aria-hidden="true"
                     />
                     <span>{meta?.label || item.label}</span>
-                  </motion.button>
+                  </button>
                 );
               })}
             </div>
@@ -377,7 +305,7 @@ export function LandingPrompt({
       </div>
 
       {/* Minimal Quiet Footer */}
-      <footer className="relative z-10 mt-10 pt-5 border-t border-slate-200/70 dark:border-white/[0.06] text-center text-[11px] sm:text-xs text-slate-500 dark:text-zinc-500">
+      <footer className="relative z-10 mt-10 pt-5 border-t border-slate-200/70 dark:border-white/[0.08] text-center text-[11px] sm:text-xs text-slate-500 dark:text-zinc-400">
         Session-only local storage · Zero account required · Built for freelancers, studios, and product teams
       </footer>
     </motion.div>
