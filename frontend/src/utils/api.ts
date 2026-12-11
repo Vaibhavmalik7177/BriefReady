@@ -122,11 +122,11 @@ export async function analyzeClientRequest(
       (err instanceof DOMException && err.name === 'AbortError');
 
     if (isReachabilityError) {
+      console.error('Analyze request failed:', endpoint, err);
       return {
         result: normalizeAnalysis(runOfflineMockAnalysis(trimmed)),
         usedFallback: true,
-        notice:
-          'Backend API was unreachable — Demo Mode (Offline Mock) was enabled automatically so you can review and edit the brief.',
+        notice: `Backend API was unreachable (${endpoint}) — Demo Mode (Offline Mock) was enabled automatically so you can review and edit the brief.`,
       };
     }
 
