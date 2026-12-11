@@ -53,11 +53,13 @@ export async function analyzeClientRequest(
     };
   }
 
-  const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+  const baseUrl = (
+    import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:5000' : '')
+  ).replace(/\/$/, '');
   const endpoint = `${baseUrl}/api/analyze`;
 
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 5000);
+  const timeoutId = window.setTimeout(() => controller.abort(), 45000);
 
   try {
     const response = await fetch(endpoint, {
