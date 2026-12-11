@@ -3,6 +3,17 @@ import { runOfflineMockAnalysis } from './mockAnalyzer';
 
 const TBC = 'To be confirmed';
 
+function getBaseUrl(): string {
+  return (
+    import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:5000' : '')
+  ).replace(/\/$/, '');
+}
+
+/** Fire-and-forget ping so a sleeping free-tier backend wakes up before the user clicks Analyse. */
+export function warmUpBackend(): void {
+  fetch(`${getBaseUrl()}/health`, { mode: 'no-cors' }).catch(() => {});
+}
+
 export interface AnalyzeResponse {
   result: AnalysisResult;
   usedFallback: boolean;
@@ -53,13 +64,11 @@ export async function analyzeClientRequest(
     };
   }
 
-  const baseUrl = (
-    import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:5000' : '')
-  ).replace(/\/$/, '');
+  const baseUrl = getBaseUrl();
   const endpoint = `${baseUrl}/api/analyze`;
 
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 45000);
+  const timeoutId = window.setTimeout(() => controller.abort(), 90000);
 
   try {
     const response = await fetch(endpoint, {

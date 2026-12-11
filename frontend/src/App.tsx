@@ -30,7 +30,7 @@ import {
   HighlightTarget,
   ProjectBrief,
 } from './types/brief';
-import { analyzeClientRequest } from './utils/api';
+import { analyzeClientRequest, warmUpBackend} from './utils/api';
 import {
   copyToClipboard,
   formatClientQuestions,
@@ -147,7 +147,10 @@ export default function App() {
       // Ignore storage quota or restricted-mode errors
     }
   }, [requestText, analyzedText, analysis, demoMode, activeFilter, theme]);
-
+  // Wake the backend while the user reads the landing page
+  useEffect(() => {
+    warmUpBackend();
+  }, []);  
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) {
