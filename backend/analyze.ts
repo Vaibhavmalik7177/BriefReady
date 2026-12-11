@@ -1,6 +1,15 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+// Tried in order if the main model is overloaded or unavailable (comma-separated in env to override)
+const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.1-flash-lite,gemini-3.5-flash,gemini-3.6-flash,gemini-3.7-flash")
+  .split(",")
+  .map((m) => m.trim())
+  .filter(Boolean);
+const MODEL_CHAIN = [MODEL, ...FALLBACK_MODELS.filter((m) => m !== MODEL)];
+const ATTEMPTS_PER_MODEL = 3;
+const RETRY_DELAY_MS = 2000; // waits 2s, then 4s between tries on the same model
+const TOTAL_BUDGET_MS = 55_000; // Gemini chain budget; leaves time for the backup provider
 const MAX_INPUT_CHARS = 8000;
 const TBC = "To be confirmed";
 
@@ -190,6 +199,123 @@ function normalise(raw: Raw, source: string) {
   return { projectTitle: title, items, vagueTerms, brief, checklist, questions };
 }
 
+/* ---------- Gemini call with retry + model fallback ---------- */
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Overloaded / rate-limited / temporary errors are worth retrying on the same model. */
+function isTransient(err: any): boolean {
+  const status = Number(err?.status ?? err?.code);
+  const msg = String(err?.message ?? "");
+  return (
+    [429, 500, 502, 503, 504].includes(status) ||
+    /overload|unavailable|high demand|try again|resource_exhausted|rate.?limit|quota/i.test(msg) ||
+    err instanceof SyntaxError || // malformed JSON from the model
+    /no usable items/i.test(msg)
+  );
+}
+
+async function generateWithFallback(ai: GoogleGenAI, requestText: string) {
+  const started = Date.now();
+  let lastErr: unknown;
+
+  for (const model of MODEL_CHAIN) {
+    for (let attempt = 1; attempt <= ATTEMPTS_PER_MODEL; attempt++) {
+      if (Date.now() - started > TOTAL_BUDGET_MS) throw lastErr ?? new Error("Time budget exceeded");
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: `Client message:\n"""\n${requestText}\n"""`,
+          config: {
+            systemInstruction: SYSTEM_PROMPT,
+            responseMimeType: "application/json",
+            responseSchema,
+            temperature: 0.3,
+          },
+        });
+        const result = normalise(JSON.parse(response.text ?? ""), requestText);
+        if (result.items.length === 0) throw new Error("Model returned no usable items");
+        if (model !== MODEL_CHAIN[0]) console.warn(`Served by fallback model: ${model}`);
+        return result;
+      } catch (err) {
+        lastErr = err;
+        console.error(`Gemini ${model} attempt ${attempt} failed:`, (err as any)?.message ?? err);
+        // Not transient (e.g. 404 model missing, 400 bad request): skip straight to the next model
+        if (!isTransient(err)) break;
+        if (attempt < ATTEMPTS_PER_MODEL) await sleep(RETRY_DELAY_MS * attempt);
+      }
+    }
+  }
+  throw lastErr ?? new Error("All models failed");
+}
+
+/* ---------- optional backup provider (any OpenAI-compatible API: Groq, OpenRouter, OpenAI...) ---------- */
+const FALLBACK_URL = process.env.FALLBACK_API_URL; // e.g. https://api.groq.com/openai/v1
+const FALLBACK_KEY = process.env.FALLBACK_API_KEY;
+const FALLBACK_MODEL = process.env.FALLBACK_MODEL; // e.g. llama-3.3-70b-versatile
+
+const JSON_SHAPE = `
+Return ONLY one JSON object (no markdown, no commentary) with exactly this shape:
+{"projectTitle": string,
+ "items": [{"label": "Confirmed"|"Unclear"|"Missing", "category": string, "point": string, "quote": string|null, "reason": string}],
+ "vagueTerms": [{"term": string, "quote": string, "reason": string}],
+ "brief": {"title": string, "confirmedScope": string, "visualDesign": string, "targetLaunchDate": string, "contentDeadline": string, "hostingAndIntegrations": string, "definitionOfDone": string},
+ "checklist": [{"text": string, "tbc": boolean}],
+ "questions": [{"category": string, "text": string}]}`;
+
+async function callBackupProvider(requestText: string) {
+  if (!FALLBACK_URL || !FALLBACK_KEY || !FALLBACK_MODEL) throw new Error("Backup provider not configured");
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25_000);
+  try {
+    const res = await fetch(`${FALLBACK_URL.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${FALLBACK_KEY}` },
+      body: JSON.stringify({
+        model: FALLBACK_MODEL,
+        temperature: 0.3,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT + "\n" + JSON_SHAPE },
+          { role: "user", content: `Client message:\n"""\n${requestText}\n"""` },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`Backup provider HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+
+    const data: any = await res.json();
+    const content: string = data?.choices?.[0]?.message?.content ?? "";
+    const cleaned = content.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+    const result = normalise(JSON.parse(cleaned), requestText);
+    if (result.items.length === 0) throw new Error("Backup provider returned no usable items");
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Gemini chain first; if everything fails, try the backup provider (when configured). */
+async function generateAnalysis(ai: GoogleGenAI, requestText: string) {
+  try {
+    return await generateWithFallback(ai, requestText);
+  } catch (geminiErr) {
+    if (!FALLBACK_URL || !FALLBACK_KEY || !FALLBACK_MODEL) throw geminiErr;
+    console.warn("Gemini failed, trying backup provider");
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const result = await callBackupProvider(requestText);
+        console.warn(`Served by backup provider: ${FALLBACK_MODEL}`);
+        return result;
+      } catch (err) {
+        console.error(`Backup provider attempt ${attempt} failed:`, (err as any)?.message ?? err);
+        if (attempt < 2) await sleep(1500);
+      }
+    }
+    throw geminiErr;
+  }
+}
+
 /* ---------- main entry used by both Vercel and Express ---------- */
 export async function handleAnalyze(
   body: unknown,
@@ -216,19 +342,7 @@ export async function handleAnalyze(
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: MODEL,
-      contents: `Client message:\n"""\n${requestText}\n"""`,
-      config: {
-        systemInstruction: SYSTEM_PROMPT,
-        responseMimeType: "application/json",
-        responseSchema,
-        temperature: 0.3,
-      },
-    });
-
-    const result = normalise(JSON.parse(response.text ?? ""), requestText);
-    if (result.items.length === 0) throw new Error("Model returned no usable items");
+    const result = await generateAnalysis(ai, requestText);
     return { status: 200, json: result };
   } catch (err) {
     console.error("analyze failed:", err);
