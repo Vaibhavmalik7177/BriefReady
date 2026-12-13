@@ -11,7 +11,8 @@
 [![Frontend](https://img.shields.io/badge/React_19_+_TypeScript-0ea5e9?style=flat-square&logo=react&logoColor=white)](#3-system-architecture--tech-stack)
 [![Styling](https://img.shields.io/badge/Tailwind_CSS_v4-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white)](#3-system-architecture--tech-stack)
 [![Backend](https://img.shields.io/badge/Node.js_+_Express-16a34a?style=flat-square&logo=node.js&logoColor=white)](#3-system-architecture--tech-stack)
-[![AI](https://img.shields.io/badge/Google_Gemini_2.5_Flash-8b5cf6?style=flat-square&logo=googlegemini&logoColor=white)](#3-system-architecture--tech-stack)
+[![Primary AI](https://img.shields.io/badge/Primary:_Gemini_3.5-8b5cf6?style=flat-square&logo=googlegemini&logoColor=white)](#3-system-architecture--tech-stack)
+[![Fallback AI](https://img.shields.io/badge/Fallback:_Groq_+_OpenAI-f59e0b?style=flat-square)](#3-system-architecture--tech-stack)
 
 [Open Live App](https://brief-ready-sable.vercel.app/) · [System Architecture](#3-system-architecture--tech-stack) · [Testing Evidence](#6-testing-evidence--known-limitations) · [Team & AI Disclosure](#8-team-cavemens--individual-contributions)
 
@@ -33,7 +34,7 @@ Informal messages like this leave critical decisions unanswered—page count, vi
 | :---: | :--- | :--- |
 | **01** | **Paste & Pin Original** | Displays the client's exact raw message side-by-side with the review (or loads a sample via **Demo Mode**). |
 | **02** | **Classify & Quote** | Labels every point as **Confirmed**, **Unclear**, or **Missing**—anchoring confirmed and unclear items to verbatim phrases. |
-| **03** | **Verify Against Hallucinations** | Runs a backend substring verifier so no unverified detail is ever presented as a confirmed requirement. |
+| **03** | **Resilient Multi-LLM Verification** | Runs **Gemini 3.5** with automatic retries and **Groq / OpenAI** fallback APIs, followed by a substring quote verifier so no unverified detail is presented as fact. |
 | **04** | **Edit & Copy to Client** | Generates an editable brief, a `To be confirmed` checklist, and ranked clarifying questions ready to copy in one click. |
 
 ---
@@ -43,11 +44,11 @@ Informal messages like this leave critical decisions unanswered—page count, vi
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>Source-Anchored Analysis</h3>
+      <h3>Source-Anchored & Resilient Analysis</h3>
       <ul>
         <li><b>Side-by-Side Original Wording:</b> Keeps the pasted request pinned next to the structured review for instant verification.</li>
         <li><b>Three-Way Classification:</b> Separates <code>Confirmed</code> facts, <code>Unclear</code> vague terms (<i>"modern"</i>, <i>"ASAP"</i>, <i>"simple"</i>, <i>"soon"</i>), and <code>Missing</code> decisions.</li>
-        <li><b>Substring Quote Verifier:</b> Programmatically checks that every quoted phrase appears verbatim in the original input.</li>
+        <li><b>Multi-Retry & Fallback Pipeline:</b> Uses <b>Gemini 3.5</b> with automatic retries and automatic failover to <b>Groq</b> and <b>OpenAI</b> APIs, paired with a verbatim substring quote verifier.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -69,7 +70,9 @@ Informal messages like this leave critical decisions unanswered—page count, vi
 flowchart LR
     A[User Browser] -->|HTTPS POST /api/analyze| B[Node.js / Express API]
     B --> C[Zod Input & Schema Validation]
-    C --> D[Gemini 2.5 Flash LLM]
-    D --> E[Verbatim Substring Quote Verifier]
-    E -->|Structured JSON Brief| F[React + TypeScript UI]
-    F --> G[Inline Edit & One-Click Copy]
+    C --> D[Primary LLM: Gemini 3.5]
+    D -->|Retry / Failover on Error| E[Fallback APIs: Groq & OpenAI]
+    D --> F[Verbatim Substring Quote Verifier]
+    E --> F
+    F -->|Structured JSON Brief| G[React + TypeScript UI]
+    G --> H[Inline Edit & One-Click Copy]
