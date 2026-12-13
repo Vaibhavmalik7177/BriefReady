@@ -1,51 +1,75 @@
-cat << 'EOF' > README.md
+<div align="center">
+
 # BriefReady
 
-**Turn unstructured client project requests into clear, quote-backed, editable project briefs—without presenting assumptions as facts.**
+### Turn unstructured client requests into clear, quote-backed, editable project briefs — without presenting assumptions as facts.
 
-- **Live Deployed App (No Login Required):** [https://brief-ready-sable.vercel.app/](https://brief-ready-sable.vercel.app/)
-- **Public Source Repository:** [https://github.com/Vaibhavmalik7177/BriefReady](https://github.com/Vaibhavmalik7177/BriefReady)
-- **Team:** Cavemens (CodeEncoders Hackathon — Round 2: The Build)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-brief--ready--sable.vercel.app-10b981?style=for-the-badge&logo=vercel&logoColor=white)](https://brief-ready-sable.vercel.app/)
+[![Hackathon](https://img.shields.io/badge/CodeEncoders_2026-Round_2:_The_Build-6366f1?style=for-the-badge)](https://github.com/Vaibhavmalik7177/BriefReady)
+[![Team](https://img.shields.io/badge/Team-Cavemens-1e293b?style=for-the-badge)](https://github.com/Vaibhavmalik7177/BriefReady)
+
+[![Frontend](https://img.shields.io/badge/React_19_+_TypeScript-0ea5e9?style=flat-square&logo=react&logoColor=white)](#3-system-architecture--tech-stack)
+[![Styling](https://img.shields.io/badge/Tailwind_CSS_v4-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white)](#3-system-architecture--tech-stack)
+[![Backend](https://img.shields.io/badge/Node.js_+_Express-16a34a?style=flat-square&logo=node.js&logoColor=white)](#3-system-architecture--tech-stack)
+[![AI](https://img.shields.io/badge/Google_Gemini_2.5_Flash-8b5cf6?style=flat-square&logo=googlegemini&logoColor=white)](#3-system-architecture--tech-stack)
+
+[Open Live App](https://brief-ready-sable.vercel.app/) · [System Architecture](#3-system-architecture--tech-stack) · [Testing Evidence](#6-testing-evidence--known-limitations) · [Team & AI Disclosure](#8-team-cavemens--individual-contributions)
+
+</div>
 
 ---
 
 ## 1. Problem & Solution Overview
 
-Freelancers and small teams frequently receive incomplete project requests over chat or email—such as *"Build a modern website quickly"*. Critical details like page count, core features, content ownership, deadlines, and definition of done are often missing or vague. Guessing these details leads to scope creep, rework, and client misunderstandings (in our Round 1 survey of 15 practitioners, **66.7%** cited missing features and **46.7%** cited missing deadlines as the top gaps).
+Freelancers and small teams routinely receive incomplete project requests over chat or email:
 
-**BriefReady** resolves ambiguity at the very first step before pricing or development begins:
-1. Users paste a raw client message (or load a sample request via built-in **Demo Mode**).
-2. BriefReady displays the **exact original wording** side by side with the structured review.
-3. Every requirement is classified into **Confirmed** (with verbatim quote), **Unclear** (vague wording quoted and flagged), or **Missing** (unsettled decision).
-4. It generates an **editable draft brief**, a **deliverables checklist** (marking open fields as `To be confirmed`), and a **prioritised list of clarifying questions** ready to copy and send manually to the client.
+> *"Hi! We need a modern website for our dental clinic ASAP. It should have a home page, list of treatments, doctor profiles, and an appointment booking form. We'll share the clinic photos and text soon. Keep it simple and mobile-friendly."*
+
+Informal messages like this leave critical decisions unanswered—page count, visual references, booking routing, content handover deadlines, and definition of done. In our Round 1 survey of 15 practitioners, **66.7%** cited missing features and **46.7%** cited missing deadlines as the top causes of rework and scope creep.
+
+### How BriefReady Solves It (Before Work Begins)
+
+| Step | Action | Outcome |
+| :---: | :--- | :--- |
+| **01** | **Paste & Pin Original** | Displays the client's exact raw message side-by-side with the review (or loads a sample via **Demo Mode**). |
+| **02** | **Classify & Quote** | Labels every point as **Confirmed**, **Unclear**, or **Missing**—anchoring confirmed and unclear items to verbatim phrases. |
+| **03** | **Verify Against Hallucinations** | Runs a backend substring verifier so no unverified detail is ever presented as a confirmed requirement. |
+| **04** | **Edit & Copy to Client** | Generates an editable brief, a `To be confirmed` checklist, and ranked clarifying questions ready to copy in one click. |
 
 ---
 
 ## 2. Completed Features (Round 2 MVP)
 
-- **Side-by-Side Source Traceability:** Pins the pasted client message alongside the generated review so every extracted point can be verified against the original text.
-- **Three-Way Classification (`Confirmed` / `Unclear` / `Missing`):** Extracts explicit deliverables, features, dates, and constraints while flagging subjective terms (`modern`, `simple`, `ASAP`, `soon`) and unsettled decisions.
-- **Verbatim Substring Quote Verifier:** Programmatically checks that every `Confirmed` and `Unclear` quote returned by the LLM appears verbatim in the original input, downgrading unverified claims instead of presenting assumptions as facts.
-- **Editable Brief & Deliverables Checklist:** Supports full inline editing of brief fields, checklist items, and questions directly in the browser, with `sessionStorage` persistence across page refreshes.
-- **Prioritised Client Questions & One-Click Copy:** Produces a short, ranked list of follow-up questions with one-click copy buttons for manual delivery via chat or email.
-- **Built-In Demo Mode & Privacy Guardrail:** Includes one-click sample requests for instant testing, an in-app privacy reminder to remove client names/confidential info, and stateless session-only handling (no user login or database storage).
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Source-Anchored Analysis</h3>
+      <ul>
+        <li><b>Side-by-Side Original Wording:</b> Keeps the pasted request pinned next to the structured review for instant verification.</li>
+        <li><b>Three-Way Classification:</b> Separates <code>Confirmed</code> facts, <code>Unclear</code> vague terms (<i>"modern"</i>, <i>"ASAP"</i>, <i>"simple"</i>, <i>"soon"</i>), and <code>Missing</code> decisions.</li>
+        <li><b>Substring Quote Verifier:</b> Programmatically checks that every quoted phrase appears verbatim in the original input.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Human-in-the-Loop Workflow</h3>
+      <ul>
+        <li><b>Inline Editable Brief & Checklist:</b> Edit brief fields, add/remove deliverables, and refine questions directly in the browser.</li>
+        <li><b>Prioritised Client Questions:</b> Generates concise, ranked questions with one-click copy buttons for email or chat.</li>
+        <li><b>Zero-Friction & Privacy-First:</b> No login wall, built-in <b>Demo Mode</b>, in-app PII privacy reminder, and <code>sessionStorage</code> persistence without database storage.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## 3. System Architecture & Tech Stack
 
-### Architecture Flow
-```text
-User (Browser)
-  │
-  ▼
-React + TypeScript Frontend (Vite + Tailwind CSS v4 + Motion)
-  │  POST /api/analyze (HTTPS JSON)
-  ▼
-Node.js / Express Backend
-  ├── Input & Schema Validation (Zod)
-  ├── LLM Structured Extraction (Google Gemini 2.5 Flash API)
-  └── Substring Quote Verifier (Ensures verbatim source evidence)
-  │
-  ▼
-Structured Project Brief JSON ──► Inline Editing & One-Click Copy
+```mermaid
+flowchart LR
+    A[User Browser] -->|HTTPS POST /api/analyze| B[Node.js / Express API]
+    B --> C[Zod Input & Schema Validation]
+    C --> D[Gemini 2.5 Flash LLM]
+    D --> E[Verbatim Substring Quote Verifier]
+    E -->|Structured JSON Brief| F[React + TypeScript UI]
+    F --> G[Inline Edit & One-Click Copy]
