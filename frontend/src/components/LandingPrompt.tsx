@@ -35,8 +35,8 @@ const QUICK_TRY_META = [
     iconClass: 'text-emerald-600 dark:text-emerald-400',
   },
   {
-    id: 'suggest-modern',
-    label: 'Build a modern website quickly',
+    id: 'suggest-conflict',
+    label: 'Multi-turn conflict thread',
     icon: Zap,
     iconClass: 'text-amber-600 dark:text-amber-400',
   },
@@ -169,14 +169,14 @@ export function LandingPrompt({
                 />
 
                 {/* Integrated Bottom Bar Inside the Prompt Box */}
-                <div className="mt-3 pt-3 border-t border-slate-200/75 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5">
+                <div className="mt-3 pt-3 border-t border-slate-200/75 dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                   {/* Left: Minimal Privacy Tag with Shield Icon */}
                   <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500 dark:text-zinc-400 min-w-0">
                     <ShieldCheck
                       className="w-3.5 h-3.5 shrink-0 text-indigo-500 dark:text-indigo-400"
                       aria-hidden="true"
                     />
-                    <span className="truncate">
+                    <span className="break-words sm:truncate">
                       {isLoading
                         ? 'Extracting confirmed scope, vague terms, and missing details...'
                         : 'Remove client names & contacts before pasting'}
@@ -184,7 +184,7 @@ export function LandingPrompt({
                   </div>
 
                   {/* Right: Character Counter + Glowing Analyse Request Button */}
-                  <div className="flex items-center gap-2.5 shrink-0 ml-auto">
+                  <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 w-full sm:w-auto">
                     <span className="font-mono text-[11px] text-slate-400 dark:text-zinc-500 tabular-nums">
                       {charCount.toLocaleString()} {charCount === 1 ? 'char' : 'chars'}
                     </span>

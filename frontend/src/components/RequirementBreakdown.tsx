@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Crosshair,
+  GitCompareArrows,
   HelpCircle,
   Radar,
 } from 'lucide-react';
@@ -42,6 +43,8 @@ export function RequirementBreakdown({
     Unclear: items.filter((i) => i.label === 'Unclear').length,
     Missing: items.filter((i) => i.label === 'Missing').length,
   };
+
+  const conflictCount = items.filter((i) => Boolean(i.contradiction)).length;
 
   const filteredItems =
     activeFilter === 'All'
@@ -86,6 +89,14 @@ export function RequirementBreakdown({
             <h2 className="text-sm sm:text-[15px] font-semibold text-slate-950 dark:text-zinc-50">
               Extracted Signals
             </h2>
+            {conflictCount > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-rose-50 dark:bg-rose-500/15 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30">
+                <GitCompareArrows className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>
+                  {conflictCount} {conflictCount === 1 ? 'conflict' : 'conflicts'}
+                </span>
+              </span>
+            )}
           </div>
           <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
             {filteredItems.length} shown
@@ -96,7 +107,7 @@ export function RequirementBreakdown({
         <div
           role="group"
           aria-label="Filter extracted signals"
-          className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#09090B] border border-slate-200/80 dark:border-white/10"
+          className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#09090B] border border-slate-200/80 dark:border-white/10"
         >
           {FILTER_OPTIONS.map((option) => {
             const isActive = activeFilter === option;
@@ -212,21 +223,30 @@ export function RequirementBreakdown({
         >
           <AnimatePresence mode="popLayout" initial={false}>
             {filteredItems.map((item, idx) => {
+              const hasContradiction = Boolean(item.contradiction);
               const isInteractive =
                 (item.label === 'Confirmed' || item.label === 'Unclear') &&
-                Boolean(item.quote);
+                (Boolean(item.quote) || hasContradiction);
               const isPinned = pinnedHighlight?.sourceId === item.id;
               const isActive = activeHighlight?.sourceId === item.id;
               const unclearReason =
                 item.label === 'Unclear' ? findVagueReason(item) : undefined;
 
               const target: HighlightTarget | null = isInteractive
-                ? {
-                    quote: item.quote as string,
-                    sourceId: item.id,
-                    label: item.label,
-                    reason: unclearReason,
-                  }
+                ? hasContradiction && item.contradiction
+                  ? {
+                      quote: item.contradiction.latestQuote,
+                      secondaryQuote: item.contradiction.earlierQuote,
+                      sourceId: item.id,
+                      label: 'Conflict',
+                      reason: unclearReason,
+                    }
+                  : {
+                      quote: item.quote as string,
+                      sourceId: item.id,
+                      label: item.label,
+                      reason: unclearReason,
+                    }
                 : null;
 
               const badge =
@@ -252,6 +272,12 @@ export function RequirementBreakdown({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                       {badge}
+                      {hasContradiction && item.contradiction && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold bg-rose-100/90 dark:bg-rose-500/15 text-rose-800 dark:text-rose-300 border border-rose-300/70 dark:border-rose-500/30 whitespace-nowrap shrink-0">
+                          <GitCompareArrows className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>{item.contradiction.conflictType}</span>
+                        </span>
+                      )}
                       <span
                         aria-hidden="true"
                         className="text-slate-300 dark:text-zinc-600 text-xs"
@@ -271,7 +297,15 @@ export function RequirementBreakdown({
                         }`}
                       >
                         <Crosshair className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span>{isPinned ? 'Pinned' : isActive ? 'Linked' : 'Quote'}</span>
+                        <span>
+                          {isPinned
+                            ? 'Pinned'
+                            : isActive
+                              ? 'Linked'
+                              : hasContradiction
+                                ? 'Compare'
+                                : 'Quote'}
+                        </span>
                       </span>
                     )}
                   </div>
@@ -280,7 +314,27 @@ export function RequirementBreakdown({
                     {item.point}
                   </p>
 
-                  {item.label === 'Missing' ? (
+                  {/* Side-by-Side Contradiction Quotes Comparison */}
+                  {hasContradiction && item.contradiction ? (
+                    <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="rounded-lg border border-sky-200/90 dark:border-sky-400/25 bg-sky-50/70 dark:bg-sky-500/[0.08] p-2 text-[11px]">
+                        <span className="block font-semibold text-sky-900 dark:text-sky-300 mb-0.5">
+                          Earlier Quote
+                        </span>
+                        <span className="font-mono text-slate-800 dark:text-sky-100 break-words">
+                          &ldquo;{item.contradiction.earlierQuote}&rdquo;
+                        </span>
+                      </div>
+                      <div className="rounded-lg border border-rose-200/90 dark:border-rose-400/25 bg-rose-50/70 dark:bg-rose-500/[0.08] p-2 text-[11px]">
+                        <span className="block font-semibold text-rose-900 dark:text-rose-300 mb-0.5">
+                          Conflicting / Later Quote
+                        </span>
+                        <span className="font-mono text-slate-800 dark:text-rose-100 break-words">
+                          &ldquo;{item.contradiction.latestQuote}&rdquo;
+                        </span>
+                      </div>
+                    </div>
+                  ) : item.label === 'Missing' ? (
                     <p className="mt-2 text-xs text-rose-700 dark:text-rose-300/90 italic">
                       Not stated in request
                     </p>
@@ -297,7 +351,10 @@ export function RequirementBreakdown({
 
                   {item.label === 'Unclear' && unclearReason && (
                     <p className="mt-2 text-xs text-amber-950 dark:text-amber-200/90 bg-amber-50/90 dark:bg-amber-400/[0.08] border border-amber-200/80 dark:border-amber-400/20 rounded-lg px-2.5 py-1.5 leading-relaxed break-words">
-                      <span className="font-semibold">Why unclear:</span> {unclearReason}
+                      <span className="font-semibold">
+                        {hasContradiction ? 'Why conflict matters:' : 'Why unclear:'}
+                      </span>{' '}
+                      {unclearReason}
                     </p>
                   )}
                 </>
@@ -327,7 +384,9 @@ export function RequirementBreakdown({
                       className={`group w-full text-left rounded-xl border p-3.5 transition-colors duration-150 cursor-pointer ${
                         isActive
                           ? 'border-amber-400/80 dark:border-amber-400/55 bg-amber-50/40 dark:bg-amber-400/[0.06] shadow-[0_0_0_2px_rgba(245,158,11,0.14)]'
-                          : 'border-slate-200/90 dark:border-white/10 bg-white dark:bg-white/[0.02] hover:border-indigo-400/60 dark:hover:border-white/20 hover:bg-slate-50/80 dark:hover:bg-white/[0.04]'
+                          : hasContradiction
+                            ? 'border-rose-200/90 dark:border-rose-500/25 bg-rose-50/25 dark:bg-rose-500/[0.03] hover:border-rose-400/70 dark:hover:border-rose-400/50'
+                            : 'border-slate-200/90 dark:border-white/10 bg-white dark:bg-white/[0.02] hover:border-indigo-400/60 dark:hover:border-white/20 hover:bg-slate-50/80 dark:hover:bg-white/[0.04]'
                       }`}
                     >
                       {cardContent}

@@ -2,9 +2,10 @@ import {
   FileCheck2,
   FileText,
   FlaskConical,
+  GitCompareArrows,
   Menu,
-  MessageSquare,
   Moon,
+  Palette,
   Plus,
   ShoppingBag,
   Sun,
@@ -29,7 +30,7 @@ interface SidebarProps {
   isLoading: boolean;
 }
 
-const EXAMPLE_ICONS = [FileText, MessageSquare, ShoppingBag];
+const EXAMPLE_ICONS = [FileText, GitCompareArrows, ShoppingBag, Palette];
 
 export function Sidebar({
   collapsed,

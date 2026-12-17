@@ -122,12 +122,12 @@ export function DeliverablesChecklist({
                     <label htmlFor={textId} className="sr-only">
                       Deliverable {idx + 1} description
                     </label>
-                    <input
+                    <textarea
                       id={textId}
-                      type="text"
                       value={item.text}
+                      rows={2}
                       onChange={(e) => onUpdateText(item.id, e.target.value)}
-                      className={`w-full min-h-[30px] bg-transparent px-1.5 py-0.5 text-xs sm:text-[13px] rounded-md focus:bg-slate-100/70 dark:focus:bg-white/5 focus:outline-none transition-colors ${
+                      className={`w-full min-h-[30px] bg-transparent px-1.5 py-0.5 text-xs sm:text-[13px] leading-snug rounded-md focus:bg-slate-100/70 dark:focus:bg-white/5 focus:outline-none transition-colors resize-none ${
                         item.done
                           ? 'line-through text-slate-400 dark:text-zinc-500'
                           : 'text-slate-900 dark:text-zinc-100'

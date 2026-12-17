@@ -1,13 +1,21 @@
 import {
   AnalysisResult,
+  BriefChangeEntry,
   ChecklistItem,
   ClientQuestion,
+  ProjectType,
   RequirementItem,
   VagueTerm,
 } from '../types/brief';
 
 export const EXAMPLE_REQUEST =
   "Hi! We need a modern website for our dental clinic ASAP. It should have a home page, list of treatments, doctor profiles, and an appointment booking form. We'll share the clinic photos and text soon. Keep it simple and mobile-friendly.";
+
+export const MULTI_TURN_CONFLICT_REQUEST =
+  "Msg 1 (Mon 10:15am): Hey! We need a simple one-page website for our boutique hotel launch. Target launch is Friday May 22 and our review call is on the 30th. Budget is $3,500.\nMsg 2 (Tue 4:40pm): Actually, quick update — our review date moved to the 24th and we need the full launch shifted to Wednesday morning May 20 instead. Also please add a multi-page room booking portal with Stripe payments and guest accounts. Budget is now $2,200 max.";
+
+export const BRANDING_REQUEST =
+  "Hi team, we're rebranding our organic coffee roastery and need a fresh logo, colour palette, and typography system ASAP. Keep it clean and memorable — we'll send inspiration links soon.";
 
 export interface SamplePrompt {
   id: string;
@@ -22,14 +30,19 @@ export const SAMPLE_REQUESTS: SamplePrompt[] = [
     text: EXAMPLE_REQUEST,
   },
   {
-    id: 'vague-one-liner',
-    label: 'Vague 1-Liner',
-    text: "Hey! Need a modern website for our studio quickly — keep it super simple, sleek, and mobile-friendly with a home page, services list, and contact form. We'll send branding and photos soon.",
+    id: 'multi-turn-conflict',
+    label: 'Multi-Turn Thread (Conflicts)',
+    text: MULTI_TURN_CONFLICT_REQUEST,
   },
   {
     id: 'ecommerce',
     label: 'E-Commerce Store',
-    text: "Hi team, we want to launch an online store for our handmade ceramics studio ASAP. It needs a home page, product catalog, shopping cart, Stripe payments checkout, and a clean about us page. Keep it minimal and mobile-friendly — we'll share product photography and descriptions soon.",
+    text: "Hi team, we want to launch an online store for our handmade ceramics studio ASAP. It needs a home page, product catalog, shopping cart, and a clean about us page. Keep it minimal and mobile-friendly — we'll share product photography and descriptions soon.",
+  },
+  {
+    id: 'branding-pack',
+    label: 'Branding & Identity',
+    text: BRANDING_REQUEST,
   },
 ];
 
@@ -40,9 +53,9 @@ export const LANDING_SUGGESTIONS: SamplePrompt[] = [
     text: EXAMPLE_REQUEST,
   },
   {
-    id: 'suggest-modern',
-    label: 'Try: Build a modern website quickly',
-    text: "Hi! We need to build a modern website quickly for our consulting firm. Keep it clean and simple with a home page, services page, team profiles, and an inquiry form. We'll share copy and photos soon.",
+    id: 'suggest-conflict',
+    label: 'Try: Multi-turn conflict thread',
+    text: MULTI_TURN_CONFLICT_REQUEST,
   },
   {
     id: 'suggest-mobile-payments',
@@ -53,9 +66,202 @@ export const LANDING_SUGGESTIONS: SamplePrompt[] = [
 
 const TBC = 'To be confirmed';
 
+export const PROJECT_TYPE_OPTIONS: ProjectType[] = [
+  'Website',
+  'E-Commerce',
+  'Mobile App',
+  'Branding',
+  'Dashboard',
+  'Content & Marketing',
+];
+
+export const DOMAIN_MISSING_RULES: Record<
+  ProjectType,
+  Array<{
+    detectRegex: RegExp;
+    category: string;
+    ruleLabel: string;
+    point: string;
+    checklistText: string;
+    questionCategory: string;
+    questionText: string;
+  }>
+> = {
+  Website: [
+    {
+      detectRegex: /\b(domain|hosting|vercel|netlify|aws|wordpress|webflow|squarespace|wix|server|dns)\b/i,
+      category: 'Hosting & Domain',
+      ruleLabel: 'Domain, hosting & DNS ownership',
+      point: 'Domain ownership, web hosting provider, and SSL/email setup responsibilities are unspecified.',
+      checklistText: 'Confirm domain DNS, SSL certificate, and production hosting setup',
+      questionCategory: 'Hosting & Domain',
+      questionText: 'Do you already own a domain name and hosting provider, or should we include domain & hosting setup?',
+    },
+    {
+      detectRegex: /\b(cms|wordpress|webflow|sanity|contentful|edit\s+content|self[- ]manage)\b/i,
+      category: 'Platform & CMS',
+      ruleLabel: 'CMS & post-launch editing needs',
+      point: 'Not stated whether your team needs a CMS to edit pages and text after launch.',
+      checklistText: 'Confirm CMS / content editing requirements prior to build',
+      questionCategory: 'Technical',
+      questionText: 'Do you need a CMS to update text and photos yourselves after launch, or is a static site preferred?',
+    },
+  ],
+  'E-Commerce': [
+    {
+      detectRegex: /\b(stripe|paypal|razorpay|shopify\s+payments|square|checkout\s+provider|payment\s+gateway)\b/i,
+      category: 'Commerce & Payments',
+      ruleLabel: 'Payment gateway & payout provider',
+      point: 'Payment gateway (e.g., Stripe, PayPal, Razorpay) and supported currencies are not specified.',
+      checklistText: 'Confirm and configure payment gateway, currencies, and test checkout',
+      questionCategory: 'Payments',
+      questionText: 'Which payment gateway (e.g., Stripe, PayPal, Razorpay) and currencies do you need at checkout?',
+    },
+    {
+      detectRegex: /\b(shipping|delivery\s+zones?|tax|vat|gst|fulfilment|fulfillment|sku|variants?|inventory)\b/i,
+      category: 'Commerce & Payments',
+      ruleLabel: 'Shipping zones, tax rules & SKU count',
+      point: 'Product SKU/variant count, shipping zones, and tax calculation rules are missing.',
+      checklistText: 'Define product catalog size, variants, shipping rates, and tax rules',
+      questionCategory: 'Scope',
+      questionText: 'Roughly how many products/SKUs will launch initially, and what shipping regions & tax rules apply?',
+    },
+  ],
+  'Mobile App': [
+    {
+      detectRegex: /\b(ios|android|iphone|ipad|app\s+store|play\s+store|react\s+native|flutter|cross[- ]platform)\b/i,
+      category: 'Platform & Stores',
+      ruleLabel: 'Target OS (iOS / Android) & store accounts',
+      point: 'Target mobile platforms (iOS, Android, or both) and App Store / Google Play developer accounts are unspecified.',
+      checklistText: 'Confirm iOS/Android target platforms and developer store account access',
+      questionCategory: 'Technical',
+      questionText: 'Are we targeting iOS, Android, or both — and do you already have Apple App Store and Google Play developer accounts?',
+    },
+    {
+      detectRegex: /\b(push\s+notifications?|offline|biometric|face\s*id|backend\s+api|firebase|supabase)\b/i,
+      category: 'Technical & Auth',
+      ruleLabel: 'Push notifications, offline mode & backend API',
+      point: 'Push notifications, offline sync behaviour, and backend API hosting requirements are not stated.',
+      checklistText: 'Confirm authentication flow, push notification triggers, and backend API',
+      questionCategory: 'Integrations',
+      questionText: 'Does the app need push notifications or offline mode, and is there an existing backend API we should connect to?',
+    },
+  ],
+  Branding: [
+    {
+      detectRegex: /\b(svg|eps|ai\s+files?|pdf|png|print|cmyk|pantone|rgb|vector|source\s+files?)\b/i,
+      category: 'File Formats & Print',
+      ruleLabel: 'Print vs. digital & deliverable file formats',
+      point: 'Required deliverable file formats (SVG, AI/EPS, PDF, PNG) and print vs. digital colour profiles (CMYK/Pantone vs. RGB) are unspecified.',
+      checklistText: 'Confirm required brand file formats (SVG, EPS/AI, PDF, PNG) & CMYK/RGB specs',
+      questionCategory: 'Deliverables',
+      questionText: 'Will these brand assets be used for print packaging as well as digital, and which file formats (SVG, AI/EPS, PDF, PNG) do you need?',
+    },
+    {
+      detectRegex: /\b(concepts?|revisions?|rounds?|font\s+licen[cs]e|brand\s+book|style\s+guide)\b/i,
+      category: 'Acceptance & Budget',
+      ruleLabel: 'Logo concepts, font licensing & revision rounds',
+      point: 'Number of initial brand concepts, revision rounds, and commercial font licensing responsibility are not defined.',
+      checklistText: 'Agree concept count, revision rounds, and font licensing ownership',
+      questionCategory: 'Sign-off',
+      questionText: 'How many initial logo/identity concepts and revision rounds do you expect, and is commercial font licensing separate?',
+    },
+  ],
+  Dashboard: [
+    {
+      detectRegex: /\b(api|csv|sql|database|postgres|snowflake|bigquery|webhook|data\s+source|json)\b/i,
+      category: 'Integrations',
+      ruleLabel: 'Data sources & API/CSV schemas',
+      point: 'Underlying data sources, API endpoints, and refresh cadence (real-time vs. scheduled) are unspecified.',
+      checklistText: 'Audit data sources, API/CSV schemas, and refresh interval requirements',
+      questionCategory: 'Integrations',
+      questionText: 'Where will the dashboard pull its data from (API, database, CSV upload), and does it need real-time updates or scheduled refreshes?',
+    },
+    {
+      detectRegex: /\b(rbac|roles?|permissions?|admin\s+only|read[- ]only|multi[- ]tenant|sso|export\s+csv|export\s+pdf)\b/i,
+      category: 'Data & Permissions',
+      ruleLabel: 'User roles (RBAC) & export formats',
+      point: 'User permission levels (Admin vs. Viewer), authentication method, and report export formats (CSV/PDF) are missing.',
+      checklistText: 'Define user role permissions (RBAC), authentication, and CSV/PDF export needs',
+      questionCategory: 'Technical',
+      questionText: 'What user roles/permissions are needed (e.g., Admin, Manager, Viewer), and do users need CSV or PDF report exports?',
+    },
+  ],
+  'Content & Marketing': [
+    {
+      detectRegex: /\b(audience|persona|tone\s+of\s+voice|brand\s+voice|word\s+count|seo\s+keywords?|cta)\b/i,
+      category: 'Content & Strategy',
+      ruleLabel: 'Target audience, tone & SEO/CTA goals',
+      point: 'Target audience persona, brand tone of voice, word-count expectations, and SEO/CTA goals are unspecified.',
+      checklistText: 'Confirm target audience, tone of voice, word counts, and primary CTAs',
+      questionCategory: 'Content',
+      questionText: 'Who is the primary target audience, what tone of voice should we use, and are there specific SEO keywords or CTAs to prioritise?',
+    },
+    {
+      detectRegex: /\b(publish|cms|mailchimp|hubspot|klaviyo|schedule|cadence|per\s+week|approval)\b/i,
+      category: 'Workflow & Publishing',
+      ruleLabel: 'Publishing cadence & editorial approval',
+      point: 'Publishing channels, delivery cadence, and editorial approval workflow are not specified.',
+      checklistText: 'Confirm publishing channels, schedule cadence, and editorial sign-off flow',
+      questionCategory: 'Sign-off',
+      questionText: 'Which platforms will we deliver or publish into, and who handles final editorial approval?',
+    },
+  ],
+};
+
+function isTbc(v: string): boolean {
+  const n = v.trim().toLowerCase();
+  return !n || n === 'to be confirmed' || n === 'tbc' || n === 'tbd';
+}
+
+export function detectProjectType(text: string): ProjectType {
+  const s = text.toLowerCase();
+  if (
+    /\b(e-?commerce|online store|shopify|woocommerce|shopping cart|checkout|payment gateway|sku|product catalog)\b/i.test(
+      s
+    )
+  ) {
+    return 'E-Commerce';
+  }
+  if (
+    /\b(mobile app|ios|android|react native|flutter|app store|play store|push notifications)\b/i.test(
+      s
+    )
+  ) {
+    return 'Mobile App';
+  }
+  if (
+    /\b(rebrand|brand(?:ing)?|logo|brand identity|visual identity|brand guidelines|colour palette|color palette|typography|packaging|stationery)\b/i.test(
+      s
+    )
+  ) {
+    return 'Branding';
+  }
+  if (
+    /\b(dashboard|admin panel|analytics portal|kpi|reporting tool|crm portal|data visualization|metrics board)\b/i.test(
+      s
+    )
+  ) {
+    return 'Dashboard';
+  }
+  if (
+    /\b(blog posts?|copywriting|content calendar|newsletter|social media|ad copy|email campaign|seo articles?|content strategy|marketing campaign)\b/i.test(
+      s
+    )
+  ) {
+    return 'Content & Marketing';
+  }
+  return 'Website';
+}
+
 function buildDentalClinicMock(): AnalysisResult {
+  const projectType: ProjectType = 'Website';
   return {
     projectTitle: 'Dental Clinic Website',
+    projectType,
+    domainRulesApplied: DOMAIN_MISSING_RULES[projectType].map((r) => r.ruleLabel),
+    version: 1,
+    changeLog: [],
     items: [
       {
         id: 'item-1',
@@ -265,9 +471,118 @@ function buildDentalClinicMock(): AnalysisResult {
   };
 }
 
+/* ---------- Contradiction detection helpers for offline mode ---------- */
+interface DetectedConflict {
+  conflictType: string;
+  category: string;
+  point: string;
+  earlierQuote: string;
+  latestQuote: string;
+  reason: string;
+  questionCategory: string;
+  questionText: string;
+}
+
+function detectThreadContradictions(text: string): DetectedConflict[] {
+  const conflicts: DetectedConflict[] = [];
+
+  // 1. Date / Deadline / Review date shifts
+  const dateMatches = Array.from(
+    text.matchAll(
+      /\b(?:(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+(?:morning|afternoon|evening))?(?:\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2})?|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?|the\s+\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|next\s+week|this\s+week|end\s+of\s+(?:week|month))\b/gi
+    )
+  ).map((m) => ({ quote: m[0], index: m.index ?? 0 }));
+
+  // Check if review date shifted (e.g., "on the 30th" vs "to the 24th") or launch shifted (e.g., "Friday May 22" vs "Wednesday morning May 20")
+  if (dateMatches.length >= 2) {
+    // Pair review dates vs launch dates cleanly, or first vs last distinct date
+    const reviewMatches = Array.from(
+      text.matchAll(/(?:review(?:\s+call|\s+date)?[^.\n]{0,45}?(?:the\s+\d{1,2}(?:st|nd|rd|th)|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}|\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\b))/gi)
+    );
+    if (reviewMatches.length >= 2) {
+      const earlier = reviewMatches[0][0].trim();
+      const latest = reviewMatches[reviewMatches.length - 1][0].trim();
+      if (earlier.toLowerCase() !== latest.toLowerCase()) {
+        conflicts.push({
+          conflictType: 'Review Date Shift',
+          category: 'Timeline Conflict',
+          point: 'Conflicting review dates appear across the thread and need confirmation.',
+          earlierQuote: earlier,
+          latestQuote: latest,
+          reason: 'Review milestone shifted mid-thread; confirming the active review date prevents missed feedback.',
+          questionCategory: 'Timeline',
+          questionText: `Just to confirm the review milestone — should we plan for "${latest}" instead of "${earlier}"?`,
+        });
+      }
+    }
+
+    // Launch / delivery date shift
+    const launchMatches = dateMatches.filter(
+      (d) => !conflicts.some((c) => c.earlierQuote.includes(d.quote) || c.latestQuote.includes(d.quote))
+    );
+    if (launchMatches.length >= 2) {
+      const first = launchMatches[0];
+      const last = launchMatches[launchMatches.length - 1];
+      if (first.quote.toLowerCase() !== last.quote.toLowerCase()) {
+        conflicts.push({
+          conflictType: 'Deadline Shift',
+          category: 'Timeline Conflict',
+          point: 'Multiple conflicting delivery/launch dates appear in the message thread.',
+          earlierQuote: first.quote,
+          latestQuote: last.quote,
+          reason: 'Target deadline shifted mid-thread; both dates are flagged instead of assuming the final date automatically.',
+          questionCategory: 'Timeline',
+          questionText: `Could you confirm which target launch date stands: "${first.quote}" or "${last.quote}"?`,
+        });
+      }
+    }
+  }
+
+  // 2. Budget conflicts ($3,500 vs $2,200, £2k vs £1k, etc.)
+  const budgetMatches = Array.from(
+    text.matchAll(/(?:[$£€]\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?|\b\d[\d,]*(?:\.\d+)?\s?(?:usd|eur|gbp|inr)\b)/gi)
+  ).map((m) => m[0].trim());
+  const uniqueBudgets = Array.from(new Set(budgetMatches.map((b) => b.toLowerCase())));
+  if (uniqueBudgets.length >= 2) {
+    const earlier = budgetMatches[0];
+    const latest = budgetMatches[budgetMatches.length - 1];
+    conflicts.push({
+      conflictType: 'Budget Revision',
+      category: 'Budget Conflict',
+      point: 'Client revised the stated budget mid-thread alongside scope changes.',
+      earlierQuote: earlier,
+      latestQuote: latest,
+      reason: 'Budget figure changed between messages; scope and deliverables need alignment with the confirmed budget.',
+      questionCategory: 'Budget',
+      questionText: `We noticed two budget figures ("${earlier}" and "${latest}"). Which budget cap applies to Phase 1?`,
+    });
+  }
+
+  // 3. Scope contradictions (e.g., "one-page" / "simple" vs "multi-page" / "booking portal" / "user accounts")
+  const simpleScopeMatch = text.match(
+    /\b(?:one[- ]page\s+\w+|single[- ]page\s+\w+|simple\s+one[- ]page\s+\w+|keep\s+it\s+simple|no\s+login\s+needed)\b/i
+  );
+  const expandedScopeMatch = text.match(
+    /\b(?:multi[- ]page[^.\n,;]{0,40}|also\s+(?:please\s+)?add[^.\n]{0,55}|actually[^.\n]{0,20}add[^.\n]{0,55}|guest\s+accounts?|full\s+e-?commerce|client\s+portal)\b/i
+  );
+  if (simpleScopeMatch && expandedScopeMatch) {
+    conflicts.push({
+      conflictType: 'Scope Expansion Conflict',
+      category: 'Scope Conflict',
+      point: 'Mid-thread feature additions conflict with the initial simplified / single-page scope constraint.',
+      earlierQuote: simpleScopeMatch[0].trim(),
+      latestQuote: expandedScopeMatch[0].trim(),
+      reason: 'Earlier scope requested a simplified build, while a later message added multi-page/portal features.',
+      questionCategory: 'Scope',
+      questionText: `Since "${expandedScopeMatch[0].trim()}" expands beyond "${simpleScopeMatch[0].trim()}", should all new additions be included in Phase 1 or split into Phase 2?`,
+    });
+  }
+
+  return conflicts;
+}
+
 interface VaguePattern {
   regex: RegExp;
-  termLabel?: string;
   category: string;
   reason: string;
   point: string;
@@ -293,7 +608,7 @@ const VAGUE_PATTERNS: VaguePattern[] = [
     question: 'By which specific date will final copy, photos, and assets be delivered so we can protect the launch schedule?',
   },
   {
-    regex: /\b(modern|sleek|fresh|cool|clean|nice|pretty|attractive|eye-catching|stunning|professional)\b/i,
+    regex: /\b(modern|sleek|fresh|cool|clean|nice|pretty|attractive|eye-catching|stunning|professional|memorable)\b/i,
     category: 'Visual Design',
     reason: 'Subjective aesthetic descriptor with no brand colours, typography, or visual references.',
     point: 'Visual direction relies on subjective style wording rather than concrete references.',
@@ -369,7 +684,7 @@ const FEATURE_PATTERNS: FeaturePattern[] = [
     deliverable: (m) => `Implement ${m} with validation and email confirmation`,
   },
   {
-    regex: /\b(appointment\s+booking\s+form|booking\s+(?:form|system|page)|online\s+booking|scheduling|reservation(?:s)?)\b/i,
+    regex: /\b(appointment\s+booking\s+form|booking\s+(?:form|system|page|portal)|online\s+booking|scheduling|reservation(?:s)?)\b/i,
     category: 'Functionality',
     summarize: (m) => `Support customer requests via ${m.toLowerCase()}.`,
     deliverable: (m) => `Build ${m} workflow with confirmation feedback`,
@@ -393,10 +708,16 @@ const FEATURE_PATTERNS: FeaturePattern[] = [
     deliverable: (m) => `Integrate ${m.trim()} flow and test transactions`,
   },
   {
-    regex: /\b(login|sign\s*up|authentication|user\s+accounts?|customer\s+portal|client\s+portal|admin\s+(?:panel|dashboard)|dashboard|cms|blog)\b/i,
+    regex: /\b(login|sign\s*up|authentication|user\s+accounts?|guest\s+accounts?|customer\s+portal|client\s+portal|admin\s+(?:panel|dashboard)|dashboard|cms|blog)\b/i,
     category: 'Platform & CMS',
     summarize: (m) => `Provide "${m.trim()}" functionality for ongoing management or access.`,
     deliverable: (m) => `Implement ${m.trim()} functionality`,
+  },
+  {
+    regex: /\b(logo|colour\s+palette|color\s+palette|typography\s+system|brand\s+guidelines|visual\s+identity)\b/i,
+    category: 'Brand Assets',
+    summarize: (m) => `Create "${m.trim()}" as a core brand identity deliverable.`,
+    deliverable: (m) => `Design & deliver ${m.trim()}`,
   },
   {
     regex: /\b(mobile[- ]friendly|responsive|works?\s+on\s+mobile|ios\s+and\s+android|mobile\s+app|web\s+app)\b/i,
@@ -415,7 +736,7 @@ const FEATURE_PATTERNS: FeaturePattern[] = [
 function inferProjectTitle(text: string): string {
   const cleaned = text.replace(/\s+/g, ' ').trim();
   const forMatch = cleaned.match(
-    /(?:website|web\s*app|app|platform|portal|store|redesign|landing\s*page|site)\s+for\s+(?:our|my|a|an|the)\s+([a-z0-9&\-\s]{3,36}?)(?:[.,!?]|\s+(?:asap|soon|with|that|which|to)\b|$)/i
+    /(?:website|web\s*app|app|platform|portal|store|redesign|landing\s*page|site)\s+for\s+(?:our|my|a|an|the)\s+([a-z0-9&\-\s]{3,36}?)(?:[.,!?]|\s+(?:asap|soon|with|that|which|to|launch)\b|$)/i
   );
   if (forMatch && forMatch[1]) {
     const subject = forMatch[1]
@@ -435,6 +756,18 @@ function inferProjectTitle(text: string): string {
     return `${subject} ${kind}`;
   }
 
+  const brandMatch = cleaned.match(
+    /rebranding\s+(?:our|my|the)\s+([a-z0-9&\-\s]{3,32}?)(?:\s+and\b|[.,!?]|$)/i
+  );
+  if (brandMatch && brandMatch[1]) {
+    const subject = brandMatch[1]
+      .trim()
+      .split(' ')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ');
+    return `${subject} Brand Identity`;
+  }
+
   const needMatch = cleaned.match(
     /(?:need|want|build|create|launch|redesign)\s+(?:a|an|our|my|the)?\s*(?:new\s+|modern\s+|simple\s+|clean\s+)?([a-z0-9&\-\s]{4,36}?)(?:[.,!?]|\s+(?:asap|soon|with|that|which)\b|$)/i
   );
@@ -451,9 +784,13 @@ function inferProjectTitle(text: string): string {
 }
 
 function getSurroundingPhrase(text: string, index: number, matchText: string): string {
-  // Expand slightly only if part of a clean 2-3 word phrase in the original text; otherwise return exact match
   const after = text.slice(index, Math.min(text.length, index + matchText.length + 18));
-  const twoWord = after.match(new RegExp(`^${matchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(?:website|site|app|design|page|look|feel|layout)`, 'i'));
+  const twoWord = after.match(
+    new RegExp(
+      `^${matchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(?:website|site|app|design|page|look|feel|layout)`,
+      'i'
+    )
+  );
   if (twoWord && text.includes(twoWord[0])) {
     return twoWord[0];
   }
@@ -463,6 +800,7 @@ function getSurroundingPhrase(text: string, index: number, matchText: string): s
 function buildDynamicAnalysis(rawText: string): AnalysisResult {
   const text = rawText.trim();
   const projectTitle = inferProjectTitle(text);
+  const projectType = detectProjectType(text);
   const items: RequirementItem[] = [];
   const vagueTerms: VagueTerm[] = [];
   const checklist: ChecklistItem[] = [];
@@ -473,6 +811,36 @@ function buildDynamicAnalysis(rawText: string): AnalysisResult {
   let itemCounter = 1;
   let chkCounter = 1;
   let qCounter = 1;
+
+  // 0. Detect Multi-Message Contradictions first (never overwrite silently!)
+  const conflicts = detectThreadContradictions(text);
+  const hasTimelineConflict = conflicts.some((c) => c.category === 'Timeline Conflict');
+
+  for (const conflict of conflicts) {
+    items.push({
+      id: `item-${itemCounter++}`,
+      label: 'Unclear',
+      category: conflict.category,
+      point: conflict.point,
+      quote: conflict.latestQuote,
+      reason: conflict.reason,
+      contradiction: {
+        conflictType: conflict.conflictType,
+        earlierQuote: conflict.earlierQuote,
+        latestQuote: conflict.latestQuote,
+        summary: conflict.point,
+      },
+    });
+    if (!seenQuestionCategories.has(conflict.questionCategory + conflict.conflictType)) {
+      seenQuestionCategories.add(conflict.questionCategory + conflict.conflictType);
+      questions.push({
+        id: `q-${qCounter}`,
+        priority: qCounter++,
+        category: conflict.questionCategory,
+        text: conflict.questionText,
+      });
+    }
+  }
 
   // 1. Extract Confirmed features with exact verbatim quotes
   for (const pattern of FEATURE_PATTERNS) {
@@ -499,8 +867,8 @@ function buildDynamicAnalysis(rawText: string): AnalysisResult {
     }
   }
 
-  // Fallback confirmed extraction from first meaningful clause if none of the known patterns matched
-  if (items.length === 0) {
+  // Fallback confirmed extraction if none of the known patterns matched
+  if (!items.some((i) => i.label === 'Confirmed')) {
     const clauses = text
       .split(/[.!?\n]+/)
       .map((s) => s.trim())
@@ -561,21 +929,47 @@ function buildDynamicAnalysis(rawText: string): AnalysisResult {
     }
   }
 
-  // 3. Detect Missing critical project brief dimensions
+  // 3. Domain-Specific Missing-Decision Rules based on ProjectType
+  const domainRules = DOMAIN_MISSING_RULES[projectType];
+  for (const rule of domainRules) {
+    if (!rule.detectRegex.test(text)) {
+      items.push({
+        id: `item-${itemCounter++}`,
+        label: 'Missing',
+        category: rule.category,
+        point: rule.point,
+        quote: null,
+      });
+      checklist.push({
+        id: `chk-${chkCounter++}`,
+        text: rule.checklistText,
+        done: false,
+        tbc: true,
+      });
+      if (!seenQuestionCategories.has(rule.questionCategory)) {
+        seenQuestionCategories.add(rule.questionCategory);
+        questions.push({
+          id: `q-${qCounter}`,
+          priority: qCounter++,
+          category: rule.questionCategory,
+          text: rule.questionText,
+        });
+      }
+    }
+  }
+
+  // 4. General Missing critical dimensions
   const hasExplicitDate =
     /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|\d{1,2}\/\d{1,2}|\d{4}|q[1-4]|in\s+\d+\s+(?:days|weeks|months))\b/i.test(
       text
     );
   const hasExplicitBudget = /(\$|£|€|usd|eur|gbp|inr|budget\s+(?:is|of)\s+\d)/i.test(text);
-  const hasHostingMention = /\b(domain|hosting|vercel|netlify|aws|shopify|wordpress|webflow|squarespace|wix|server|dns)\b/i.test(
-    text
-  );
   const hasBrandMention = /\b(logo|brand\s+guidelines?|style\s+guide|figma|colour\s+palette|color\s+palette|fonts?)\b/i.test(
     text
   );
-  const hasContentMention = /\b(copy|text|photos?|images?|assets?|content)\b/i.test(text);
+  const hasContentMention = /\b(copy|text|photos?|images?|assets?|content|inspiration)\b/i.test(text);
 
-  if (!hasExplicitDate) {
+  if (!hasExplicitDate && !hasTimelineConflict) {
     items.push({
       id: `item-${itemCounter++}`,
       label: 'Missing',
@@ -594,29 +988,7 @@ function buildDynamicAnalysis(rawText: string): AnalysisResult {
     }
   }
 
-  if (!hasHostingMention) {
-    items.push({
-      id: `item-${itemCounter++}`,
-      label: 'Missing',
-      category: 'Hosting & Integrations',
-      point: 'Hosting platform, domain ownership, and third-party tool integrations are not specified.',
-      quote: null,
-    });
-    checklist.push({
-      id: `chk-${chkCounter++}`,
-      text: 'Confirm domain, hosting setup, and required third-party integrations',
-      done: false,
-      tbc: true,
-    });
-    questions.push({
-      id: `q-${qCounter}`,
-      priority: qCounter++,
-      category: 'Technical',
-      text: 'Do you already have a domain and hosting provider, and do any forms or features need to integrate with external tools?',
-    });
-  }
-
-  if (!hasBrandMention) {
+  if (!hasBrandMention && projectType !== 'Branding') {
     items.push({
       id: `item-${itemCounter++}`,
       label: 'Missing',
@@ -639,7 +1011,7 @@ function buildDynamicAnalysis(rawText: string): AnalysisResult {
     items.push({
       id: `item-${itemCounter++}`,
       label: 'Missing',
-      category: 'Budget & Sign-off',
+      category: 'Acceptance & Budget',
       point: 'Budget range, decision-maker, and revision approval process are not stated.',
       quote: null,
     });
@@ -649,17 +1021,17 @@ function buildDynamicAnalysis(rawText: string): AnalysisResult {
         id: `q-${qCounter}`,
         priority: qCounter++,
         category: 'Sign-off',
-        text: 'Who will be the main decision-maker for design sign-off, and do you have a target budget range for Phase 1?',
+        text: 'Who will be the main decision-maker for sign-off, and do you have a target budget range for Phase 1?',
       });
     }
   }
 
-  if (!hasContentMention) {
+  if (!hasContentMention && projectType !== 'Branding') {
     items.push({
       id: `item-${itemCounter++}`,
       label: 'Missing',
       category: 'Content Ownership',
-      point: 'Not stated whether the client or delivery team will supply copywriting and photography.',
+      point: 'Not stated whether the client or delivery team will supply final copy and imagery.',
       quote: null,
     });
     checklist.push({
@@ -668,16 +1040,24 @@ function buildDynamicAnalysis(rawText: string): AnalysisResult {
       done: false,
       tbc: true,
     });
-  } else {
+  } else if (hasContentMention) {
     checklist.push({
       id: `chk-${chkCounter++}`,
-      text: 'Receive final client-supplied copy, photography, and brand assets',
+      text: 'Receive final client-supplied copy, assets, or references',
       done: false,
       tbc: true,
     });
   }
 
-  const confirmedPoints = items
+  // Order items: Confirmed first, then Unclear (conflicts first), then Missing
+  const orderedItems = [
+    ...items.filter((i) => i.label === 'Confirmed'),
+    ...items.filter((i) => i.label === 'Unclear' && Boolean(i.contradiction)),
+    ...items.filter((i) => i.label === 'Unclear' && !i.contradiction),
+    ...items.filter((i) => i.label === 'Missing'),
+  ];
+
+  const confirmedPoints = orderedItems
     .filter((i) => i.label === 'Confirmed')
     .map((i) => i.quote || i.point);
 
@@ -685,9 +1065,17 @@ function buildDynamicAnalysis(rawText: string): AnalysisResult {
     /\b((?:by|before|for)\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?\s*\d{0,2}|q[1-4]\s*\d{0,4}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)|in\s+\d+\s+(?:days|weeks|months))\b/i
   );
 
+  const hasHostingMention = /\b(domain|hosting|vercel|netlify|aws|shopify|wordpress|webflow|stripe|paypal|firebase)\b/i.test(
+    text
+  );
+
   return {
     projectTitle,
-    items,
+    projectType,
+    domainRulesApplied: domainRules.map((r) => r.ruleLabel),
+    version: 1,
+    changeLog: [],
+    items: orderedItems,
     vagueTerms,
     brief: {
       title: projectTitle,
@@ -696,14 +1084,70 @@ function buildDynamicAnalysis(rawText: string): AnalysisResult {
           ? `Build ${projectTitle} covering: ${confirmedPoints.join(', ')}.`
           : text.slice(0, 220),
       visualDesign: hasBrandMention ? 'Client-supplied brand assets (details to be reviewed)' : TBC,
-      targetLaunchDate: dateMatch ? dateMatch[0] : TBC,
+      targetLaunchDate: hasTimelineConflict ? TBC : dateMatch ? dateMatch[0] : TBC,
       contentDeadline: TBC,
-      hostingAndIntegrations: hasHostingMention ? 'Platform mentioned in request — access details TBC' : TBC,
+      hostingAndIntegrations: hasHostingMention
+        ? 'Platform/integration mentioned in request — credentials TBC'
+        : TBC,
       definitionOfDone:
-        'All confirmed deliverables built, QA tested across desktop and mobile viewports, final client content populated, and written sign-off received.',
+        'All confirmed deliverables built, QA tested, final client content/assets approved, and written sign-off received.',
     },
     checklist,
     questions: questions.map((q, idx) => ({ ...q, priority: idx + 1 })),
+  };
+}
+
+export function applyProjectTypeRules(
+  analysis: AnalysisResult,
+  nextType: ProjectType
+): AnalysisResult {
+  const rules = DOMAIN_MISSING_RULES[nextType];
+  const existingPoints = new Set(analysis.items.map((i) => i.point.toLowerCase()));
+  const existingChecklist = new Set(analysis.checklist.map((c) => c.text.toLowerCase()));
+  const existingQuestions = new Set(analysis.questions.map((q) => q.text.toLowerCase()));
+
+  const addedItems: RequirementItem[] = [];
+  const addedChecklist: ChecklistItem[] = [];
+  const addedQuestions: ClientQuestion[] = [];
+
+  rules.forEach((rule, idx) => {
+    if (!existingPoints.has(rule.point.toLowerCase())) {
+      addedItems.push({
+        id: `item-tpl-${Date.now()}-${idx}`,
+        label: 'Missing',
+        category: rule.category,
+        point: rule.point,
+        quote: null,
+      });
+    }
+    if (!existingChecklist.has(rule.checklistText.toLowerCase())) {
+      addedChecklist.push({
+        id: `chk-tpl-${Date.now()}-${idx}`,
+        text: rule.checklistText,
+        done: false,
+        tbc: true,
+      });
+    }
+    if (!existingQuestions.has(rule.questionText.toLowerCase())) {
+      addedQuestions.push({
+        id: `q-tpl-${Date.now()}-${idx}`,
+        priority: analysis.questions.length + addedQuestions.length + 1,
+        category: rule.questionCategory,
+        text: rule.questionText,
+      });
+    }
+  });
+
+  return {
+    ...analysis,
+    projectType: nextType,
+    domainRulesApplied: rules.map((r) => r.ruleLabel),
+    items: [...analysis.items, ...addedItems],
+    checklist: [...analysis.checklist, ...addedChecklist],
+    questions: [...analysis.questions, ...addedQuestions].map((q, i) => ({
+      ...q,
+      priority: i + 1,
+    })),
   };
 }
 
@@ -722,4 +1166,199 @@ export function runOfflineMockAnalysis(requestText: string): AnalysisResult {
   }
 
   return buildDynamicAnalysis(requestText);
+}
+
+/* ---------- Offline Client-Reply Reconciliation ---------- */
+export function runOfflineMockReconcile(
+  currentAnalysis: AnalysisResult,
+  clientReply: string
+): AnalysisResult {
+  const reply = clientReply.trim();
+  const nextBrief = { ...currentAnalysis.brief };
+  const changes: BriefChangeEntry[] = [];
+  let nextChecklist = currentAnalysis.checklist.map((c) => ({ ...c }));
+  let nextItems = currentAnalysis.items.map((i) => ({ ...i }));
+  let nextQuestions = currentAnalysis.questions.map((q) => ({ ...q }));
+
+  // 1. Resolve Target Launch Date (if TBC or reply explicitly specifies launch/go-live/deadline date)
+  const launchDateMatch = reply.match(
+    /(?:launch|go[- ]live|target(?:\s+date)?|deadline|finish|deliver|ship)(?:[^.\n]{0,30}?)((?:by|on|before)?\s*(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*(?:\s+morning|\s+afternoon)?\s*)?(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|in\s+\d+\s+(?:days|weeks)))/i
+  ) ?? reply.match(
+    /\b((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:\s+\d{4})?|\d{1,2}\/\d{1,2}\/\d{2,4})\b/i
+  );
+
+  if (launchDateMatch && launchDateMatch[1]) {
+    const val = launchDateMatch[1].trim();
+    if (isTbc(nextBrief.targetLaunchDate)) {
+      changes.push({
+        section: 'Brief Field',
+        target: 'Target Launch Date',
+        previousValue: nextBrief.targetLaunchDate,
+        newValue: val,
+        quote: launchDateMatch[0].trim(),
+      });
+      nextBrief.targetLaunchDate = val;
+      nextQuestions = nextQuestions.filter((q) => q.category.toLowerCase() !== 'timeline');
+      nextItems = nextItems.map((it) =>
+        it.category.toLowerCase().includes('timeline') && it.label !== 'Confirmed'
+          ? {
+              ...it,
+              label: 'Confirmed',
+              point: `Target launch date confirmed: ${val}.`,
+              quote: launchDateMatch[0].trim(),
+              reason: undefined,
+              contradiction: undefined,
+            }
+          : it
+      );
+    }
+  }
+
+  // 2. Resolve Content Deadline
+  const contentMatch = reply.match(
+    /(?:photos?|copy|text|assets?|content|images?|bios?)[^.\n]{0,45}?(?:by|on|before)\s+([^.,;\n]{3,32})/i
+  );
+  if (contentMatch && contentMatch[1] && isTbc(nextBrief.contentDeadline)) {
+    const val = contentMatch[1].trim();
+    changes.push({
+      section: 'Brief Field',
+      target: 'Content Deadline',
+      previousValue: nextBrief.contentDeadline,
+      newValue: val,
+      quote: contentMatch[0].trim(),
+    });
+    nextBrief.contentDeadline = val;
+    nextChecklist = nextChecklist.map((c) =>
+      /photo|copy|content|asset|bio/i.test(c.text) && c.tbc
+        ? { ...c, tbc: false, text: `${c.text} (due ${val})` }
+        : c
+    );
+    nextQuestions = nextQuestions.filter((q) => q.category.toLowerCase() !== 'content');
+  }
+
+  // 3. Resolve Visual Design / Brand Assets / File Formats
+  const designMatch = reply.match(
+    /(?:logo|brand\s+guidelines?|figma|colours?|colors?|palette|svg|eps|pdf|cmyk|rgb|reference|style)[^.\n]{0,80}/i
+  );
+  if (designMatch && isTbc(nextBrief.visualDesign)) {
+    const val = designMatch[0].trim();
+    changes.push({
+      section: 'Brief Field',
+      target: 'Visual Design',
+      previousValue: nextBrief.visualDesign,
+      newValue: val,
+      quote: val,
+    });
+    nextBrief.visualDesign = val;
+    nextChecklist = nextChecklist.map((c) =>
+      /logo|brand|visual|file format|cmyk|svg/i.test(c.text) && c.tbc ? { ...c, tbc: false } : c
+    );
+    nextQuestions = nextQuestions.filter(
+      (q) => !['visual design', 'deliverables'].includes(q.category.toLowerCase())
+    );
+  }
+
+  // 4. Resolve Hosting & Integrations / Payment Gateway
+  const hostingMatch = reply.match(
+    /(?:domain|hosting|cloudflare|vercel|netlify|godaddy|namecheap|aws|shopify|wordpress|webflow|calendly|stripe|paypal|razorpay|email\s+to\s+\S+|crm|hubspot|google\s+calendar|apple\s+developer|play\s+store)[^.\n]{0,85}/i
+  );
+  if (hostingMatch && isTbc(nextBrief.hostingAndIntegrations)) {
+    const val = hostingMatch[0].trim();
+    changes.push({
+      section: 'Brief Field',
+      target: 'Hosting & Integrations',
+      previousValue: nextBrief.hostingAndIntegrations,
+      newValue: val,
+      quote: val,
+    });
+    nextBrief.hostingAndIntegrations = val;
+    nextChecklist = nextChecklist.map((c) =>
+      /domain|hosting|dns|integration|calendar|booking|payment|gateway|stripe/i.test(c.text) && c.tbc
+        ? { ...c, tbc: false, text: `${c.text} (${val.slice(0, 48)})` }
+        : c
+    );
+    nextQuestions = nextQuestions.filter(
+      (q) =>
+        !['hosting & domain', 'integrations', 'technical', 'payments'].includes(
+          q.category.toLowerCase()
+        )
+    );
+  }
+
+  // 5. Append newly requested scope WITHOUT overwriting already confirmed scope
+  const extraFeatureMatch = reply.match(
+    /(?:also\s+(?:include|add)|we\s+also\s+need|please\s+add)\s+([^.\n]{5,90})/i
+  );
+  if (extraFeatureMatch && extraFeatureMatch[1]) {
+    const addition = extraFeatureMatch[1].trim();
+    const prevScope = nextBrief.confirmedScope;
+    if (!prevScope.toLowerCase().includes(addition.toLowerCase())) {
+      nextBrief.confirmedScope = `${prevScope} Additional confirmed scope: ${addition}.`;
+      changes.push({
+        section: 'Brief Field',
+        target: 'Confirmed Scope (Appended)',
+        previousValue: prevScope,
+        newValue: nextBrief.confirmedScope,
+        quote: extraFeatureMatch[0].trim(),
+      });
+      nextChecklist.push({
+        id: `chk-rec-${Date.now()}`,
+        text: `Deliver ${addition}`,
+        done: false,
+        tbc: false,
+      });
+      nextItems.push({
+        id: `item-rec-${Date.now()}`,
+        label: 'Confirmed',
+        category: 'Scope Addition',
+        point: `Client confirmed additional scope in follow-up: ${addition}.`,
+        quote: extraFeatureMatch[0].trim(),
+      });
+    }
+  }
+
+  // Check if any checklist TBC flags changed
+  currentAnalysis.checklist.forEach((orig) => {
+    const updated = nextChecklist.find((n) => n.id === orig.id);
+    if (orig.tbc && updated && !updated.tbc) {
+      changes.push({
+        section: 'Checklist',
+        target: orig.text,
+        previousValue: 'TBC',
+        newValue: 'Confirmed',
+      });
+    }
+  });
+
+  if (changes.length === 0) {
+    changes.push({
+      section: 'Requirement',
+      target: 'Client Follow-up',
+      previousValue: 'Pending review',
+      newValue: 'Logged client reply; no TBC brief fields matched automatically',
+      quote: reply.slice(0, 80),
+    });
+  }
+
+  const nextVersion = (currentAnalysis.version ?? 1) + 1;
+  const prevLog = currentAnalysis.changeLog ?? [];
+
+  return {
+    ...currentAnalysis,
+    version: nextVersion,
+    changeLog: [
+      {
+        id: `v${nextVersion}-${Date.now()}`,
+        version: nextVersion,
+        timestamp: new Date().toISOString(),
+        replyExcerpt: reply.slice(0, 140) + (reply.length > 140 ? '...' : ''),
+        changes,
+      },
+      ...prevLog,
+    ],
+    brief: nextBrief,
+    items: nextItems,
+    checklist: nextChecklist,
+    questions: nextQuestions.map((q, idx) => ({ ...q, priority: idx + 1 })),
+  };
 }

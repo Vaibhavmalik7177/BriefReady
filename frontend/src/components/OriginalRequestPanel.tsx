@@ -17,8 +17,13 @@ interface TextSegment {
   text: string;
 }
 
+interface HighlightSpan {
+  start: number;
+  end: number;
+  kind: 'primary' | 'secondary';
+}
+
 function splitIntoAnchoredSegments(text: string): TextSegment[] {
-  // Split into natural lines or sentences while preserving exact character offsets
   const segments: TextSegment[] = [];
   const regex = /[^\n.!?]+(?:[.!?]+(?:\s+|$)|\n+|$)/g;
   let match: RegExpExecArray | null;
@@ -41,7 +46,7 @@ function splitIntoAnchoredSegments(text: string): TextSegment[] {
   return segments;
 }
 
-function findQuoteRange(text: string, quote: string): { start: number; end: number } | null {
+function findQuoteRange(text: string, quote?: string): { start: number; end: number } | null {
   if (!quote) return null;
   const exactIndex = text.indexOf(quote);
   if (exactIndex !== -1) {
@@ -54,6 +59,65 @@ function findQuoteRange(text: string, quote: string): { start: number; end: numb
   return null;
 }
 
+function renderSegmentWithSpans(
+  seg: TextSegment,
+  spans: HighlightSpan[],
+  highlightId: string | undefined,
+  firstPrimaryStart: number | null,
+  markRef: React.MutableRefObject<HTMLElement | null>
+) {
+  const overlapping = spans
+    .filter((s) => s.start < seg.end && s.end > seg.start)
+    .map((s) => ({
+      localStart: Math.max(0, s.start - seg.start),
+      localEnd: Math.min(seg.text.length, s.end - seg.start),
+      kind: s.kind,
+      globalStart: s.start,
+    }))
+    .sort((a, b) => a.localStart - b.localStart);
+
+  if (overlapping.length === 0) {
+    return <span>{seg.text}</span>;
+  }
+
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+
+  overlapping.forEach((span, idx) => {
+    const start = Math.max(cursor, span.localStart);
+    const end = Math.max(start, span.localEnd);
+    if (start > cursor) {
+      parts.push(<span key={`plain-${idx}`}>{seg.text.slice(cursor, start)}</span>);
+    }
+    if (end > start) {
+      const isRefTarget =
+        firstPrimaryStart !== null &&
+        span.globalStart === firstPrimaryStart &&
+        span.localStart === start;
+      parts.push(
+        <mark
+          key={`${highlightId}-${seg.lineNumber}-${start}-${span.kind}`}
+          ref={isRefTarget ? markRef : undefined}
+          className={
+            span.kind === 'secondary'
+              ? 'bg-sky-200/90 dark:bg-sky-400/25 text-slate-950 dark:text-sky-100 rounded px-1 py-0.5 ring-1 ring-sky-500/75 dark:ring-sky-400/70 font-medium quote-highlight-pop'
+              : 'bg-amber-300/90 dark:bg-amber-400/25 text-slate-950 dark:text-amber-100 rounded px-1 py-0.5 ring-1 ring-amber-500/80 dark:ring-amber-400/75 font-medium quote-highlight-pop'
+          }
+        >
+          {seg.text.slice(start, end)}
+        </mark>
+      );
+      cursor = end;
+    }
+  });
+
+  if (cursor < seg.text.length) {
+    parts.push(<span key="plain-tail">{seg.text.slice(cursor)}</span>);
+  }
+
+  return <>{parts}</>;
+}
+
 export function OriginalRequestPanel({
   originalText,
   highlight,
@@ -61,7 +125,15 @@ export function OriginalRequestPanel({
   onClearHighlight,
 }: OriginalRequestPanelProps) {
   const markRef = useRef<HTMLElement | null>(null);
-  const range = highlight ? findQuoteRange(originalText, highlight.quote) : null;
+  const primaryRange = highlight ? findQuoteRange(originalText, highlight.quote) : null;
+  const secondaryRange = highlight?.secondaryQuote
+    ? findQuoteRange(originalText, highlight.secondaryQuote)
+    : null;
+
+  const spans: HighlightSpan[] = [];
+  if (primaryRange) spans.push({ ...primaryRange, kind: 'primary' });
+  if (secondaryRange) spans.push({ ...secondaryRange, kind: 'secondary' });
+
   const segments = useMemo(() => splitIntoAnchoredSegments(originalText), [originalText]);
   const wordCount = originalText.trim() ? originalText.trim().split(/\s+/).length : 0;
 
@@ -128,13 +200,7 @@ export function OriginalRequestPanel({
           aria-live="polite"
         >
           {segments.map((seg) => {
-            const hasOverlap =
-              range !== null && range.start < seg.end && range.end > seg.start;
-            const localStart = hasOverlap && range ? Math.max(0, range.start - seg.start) : 0;
-            const localEnd =
-              hasOverlap && range ? Math.min(seg.text.length, range.end - seg.start) : 0;
-            const isFirstMatchLine =
-              hasOverlap && range !== null && range.start >= seg.start && range.start < seg.end;
+            const hasOverlap = spans.some((s) => s.start < seg.end && s.end > seg.start);
 
             return (
               <div
@@ -157,20 +223,12 @@ export function OriginalRequestPanel({
                 </span>
 
                 <p className="flex-1 min-w-0 text-[13.5px] sm:text-sm leading-7 text-slate-800 dark:text-zinc-200 whitespace-pre-wrap break-words">
-                  {hasOverlap ? (
-                    <>
-                      <span>{seg.text.slice(0, localStart)}</span>
-                      <mark
-                        key={`${highlight?.sourceId}-${seg.lineNumber}-${localStart}`}
-                        ref={isFirstMatchLine ? markRef : undefined}
-                        className="bg-amber-300/90 dark:bg-amber-400/25 text-slate-950 dark:text-amber-100 rounded px-1 py-0.5 ring-1 ring-amber-500/80 dark:ring-amber-400/75 font-medium quote-highlight-pop"
-                      >
-                        {seg.text.slice(localStart, localEnd)}
-                      </mark>
-                      <span>{seg.text.slice(localEnd)}</span>
-                    </>
-                  ) : (
-                    <span>{seg.text}</span>
+                  {renderSegmentWithSpans(
+                    seg,
+                    spans,
+                    highlight?.sourceId,
+                    primaryRange?.start ?? null,
+                    markRef
                   )}
                 </p>
               </div>
@@ -192,13 +250,39 @@ export function OriginalRequestPanel({
           >
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <span className="font-semibold text-amber-950 dark:text-amber-200">
-                {isPinned ? 'Pinned quote' : 'Live preview'}
+                {highlight.secondaryQuote
+                  ? isPinned
+                    ? 'Pinned conflict quotes'
+                    : 'Conflict quotes preview'
+                  : isPinned
+                    ? 'Pinned quote'
+                    : 'Live preview'}
               </span>
-              <span className="font-mono text-[11px] text-amber-900 dark:text-amber-300 bg-amber-200/70 dark:bg-amber-400/15 px-1.5 py-0.5 rounded break-all">
-                &ldquo;{highlight.quote}&rdquo;
-              </span>
+              {!highlight.secondaryQuote && (
+                <span className="font-mono text-[11px] text-amber-900 dark:text-amber-300 bg-amber-200/70 dark:bg-amber-400/15 px-1.5 py-0.5 rounded break-all">
+                  &ldquo;{highlight.quote}&rdquo;
+                </span>
+              )}
             </div>
-            {!range && (
+
+            {highlight.secondaryQuote && (
+              <div className="grid grid-cols-1 gap-1.5 pt-0.5">
+                <div className="rounded-lg bg-sky-100/80 dark:bg-sky-500/15 border border-sky-300/70 dark:border-sky-400/25 px-2 py-1 text-[11px]">
+                  <span className="font-semibold text-sky-900 dark:text-sky-300">Earlier: </span>
+                  <span className="font-mono text-slate-900 dark:text-sky-100">
+                    &ldquo;{highlight.secondaryQuote}&rdquo;
+                  </span>
+                </div>
+                <div className="rounded-lg bg-amber-200/70 dark:bg-amber-400/15 border border-amber-400/60 dark:border-amber-400/30 px-2 py-1 text-[11px]">
+                  <span className="font-semibold text-amber-950 dark:text-amber-200">Later: </span>
+                  <span className="font-mono text-slate-900 dark:text-amber-100">
+                    &ldquo;{highlight.quote}&rdquo;
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {!primaryRange && (
               <p className="text-amber-800 dark:text-amber-300/90">
                 Exact substring was not found verbatim in the current text.
               </p>

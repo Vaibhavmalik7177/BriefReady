@@ -2,6 +2,21 @@ export type RequirementLabel = 'Confirmed' | 'Unclear' | 'Missing';
 
 export type FilterLabel = 'All' | RequirementLabel;
 
+export type ProjectType =
+  | 'Website'
+  | 'E-Commerce'
+  | 'Mobile App'
+  | 'Branding'
+  | 'Dashboard'
+  | 'Content & Marketing';
+
+export interface ContradictionDetail {
+  conflictType: string;
+  earlierQuote: string;
+  latestQuote: string;
+  summary: string;
+}
+
 export interface RequirementItem {
   id: string;
   label: RequirementLabel;
@@ -9,6 +24,7 @@ export interface RequirementItem {
   point: string;
   quote: string | null;
   reason?: string;
+  contradiction?: ContradictionDetail;
 }
 
 export interface VagueTerm {
@@ -41,8 +57,28 @@ export interface ClientQuestion {
   text: string;
 }
 
+export interface BriefChangeEntry {
+  section: 'Brief Field' | 'Checklist' | 'Requirement' | 'Questions';
+  target: string;
+  previousValue: string;
+  newValue: string;
+  quote?: string | null;
+}
+
+export interface BriefChangeLogVersion {
+  id: string;
+  version: number;
+  timestamp: string;
+  replyExcerpt: string;
+  changes: BriefChangeEntry[];
+}
+
 export interface AnalysisResult {
   projectTitle: string;
+  projectType?: ProjectType;
+  domainRulesApplied?: string[];
+  version?: number;
+  changeLog?: BriefChangeLogVersion[];
   items: RequirementItem[];
   vagueTerms: VagueTerm[];
   brief: ProjectBrief;
@@ -52,8 +88,9 @@ export interface AnalysisResult {
 
 export interface HighlightTarget {
   quote: string;
+  secondaryQuote?: string;
   sourceId: string;
-  label?: RequirementLabel | 'Vague';
+  label?: RequirementLabel | 'Vague' | 'Conflict';
   reason?: string;
 }
 

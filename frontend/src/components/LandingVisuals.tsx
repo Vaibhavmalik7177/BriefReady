@@ -236,7 +236,7 @@ export function HowItWorksBento() {
         >
           <div
             aria-hidden="true"
-            className="h-24 rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-white/[0.03] p-3 flex items-center justify-between gap-2.5 overflow-hidden"
+            className="min-h-24 rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-white/[0.03] p-3 flex items-center justify-between gap-2.5 overflow-hidden"
           >
             <div className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/90 p-2 space-y-1.5">
               <div className="flex items-center gap-1.5 text-[10px] font-medium text-slate-500 dark:text-zinc-400">
@@ -275,7 +275,7 @@ export function HowItWorksBento() {
         >
           <div
             aria-hidden="true"
-            className="h-24 rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-white/[0.03] p-3 flex flex-col justify-center gap-2"
+            className="min-h-24 rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-white/[0.03] p-3 flex flex-col justify-center gap-2"
           >
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/12 border border-emerald-500/25 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
@@ -321,7 +321,7 @@ export function HowItWorksBento() {
         >
           <div
             aria-hidden="true"
-            className="h-24 rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-white/[0.03] p-3 flex flex-col justify-between"
+            className="min-h-24 rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-white/[0.03] p-3 flex flex-col justify-between gap-2"
           >
             <div className="flex items-center justify-between text-[11px] font-medium text-slate-700 dark:text-zinc-300">
               <span className="inline-flex items-center gap-1.5">

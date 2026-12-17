@@ -1,10 +1,17 @@
-import { CheckCircle2, Clock, FileEdit } from 'lucide-react';
-import { ProjectBrief } from '../types/brief';
+import { CheckCircle2, Clock, FileEdit, History, Layers } from 'lucide-react';
+import { BriefChangeLogVersion, ProjectBrief, ProjectType } from '../types/brief';
 import { isTbcValue } from '../utils/formatters';
+import { PROJECT_TYPE_OPTIONS } from '../utils/mockAnalyzer';
 
 interface EditableBriefProps {
   brief: ProjectBrief;
+  projectType?: ProjectType;
+  domainRulesApplied?: string[];
+  version?: number;
+  changeLog?: BriefChangeLogVersion[];
   onChangeField: (field: keyof ProjectBrief, value: string) => void;
+  onChangeProjectType?: (nextType: ProjectType) => void;
+  onOpenReconcile?: () => void;
 }
 
 interface BriefFieldConfig {
@@ -61,14 +68,23 @@ const BRIEF_FIELDS: BriefFieldConfig[] = [
   },
 ];
 
-export function EditableBrief({ brief, onChangeField }: EditableBriefProps) {
+export function EditableBrief({
+  brief,
+  projectType = 'Website',
+  domainRulesApplied = [],
+  version = 1,
+  changeLog = [],
+  onChangeField,
+  onChangeProjectType,
+  onOpenReconcile,
+}: EditableBriefProps) {
   const trackableFields = BRIEF_FIELDS.filter((f) => f.key !== 'title');
   const tbcCount = trackableFields.filter((f) => isTbcValue(brief[f.key])).length;
   const resolvedCount = trackableFields.length - tbcCount;
 
   return (
-    <section aria-labelledby="editable-brief-heading" className="min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+    <section aria-labelledby="editable-brief-heading" className="min-w-0 space-y-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <FileEdit
             className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0"
@@ -80,6 +96,9 @@ export function EditableBrief({ brief, onChangeField }: EditableBriefProps) {
           >
             Draft Brief
           </h3>
+          <span className="font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25">
+            v{version}
+          </span>
         </div>
 
         <div className="font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums shrink-0">
@@ -96,6 +115,69 @@ export function EditableBrief({ brief, onChangeField }: EditableBriefProps) {
           )}
         </div>
       </div>
+
+      {/* Project-Type Template & Domain Rules Strip */}
+      <div className="rounded-xl border border-indigo-200/70 dark:border-indigo-500/25 bg-indigo-50/50 dark:bg-indigo-500/[0.06] p-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-950 dark:text-indigo-200">
+            <Layers className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />
+            <span>Project-Type Template</span>
+          </div>
+
+          {onChangeProjectType ? (
+            <label className="sr-only" htmlFor="project-type-template-select">
+              Project type template
+            </label>
+          ) : null}
+          {onChangeProjectType ? (
+            <select
+              id="project-type-template-select"
+              value={projectType}
+              onChange={(e) => onChangeProjectType(e.target.value as ProjectType)}
+              className="rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-white dark:bg-[#09090B] px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 focus:border-indigo-500 focus:outline-none cursor-pointer"
+            >
+              {PROJECT_TYPE_OPTIONS.map((typeOption) => (
+                <option key={typeOption} value={typeOption}>
+                  {typeOption}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="rounded-lg bg-white dark:bg-[#09090B] px-2 py-0.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+              {projectType}
+            </span>
+          )}
+        </div>
+
+        {domainRulesApplied.length > 0 && (
+          <p className="text-[11px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+            <span className="font-medium text-slate-800 dark:text-zinc-200">Domain gap checks:</span>{' '}
+            {domainRulesApplied.join(' · ')}
+          </p>
+        )}
+      </div>
+
+      {/* Latest Reconciliation Notice */}
+      {changeLog.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 dark:border-emerald-500/25 bg-emerald-50/70 dark:bg-emerald-500/[0.07] px-3 py-2 text-xs text-emerald-950 dark:text-emerald-200">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <History className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              Reconciled to <span className="font-mono font-semibold">v{version}</span> ({changeLog[0].changes.length}{' '}
+              {changeLog[0].changes.length === 1 ? 'change' : 'changes'} from client reply)
+            </span>
+          </div>
+          {onOpenReconcile && (
+            <button
+              type="button"
+              onClick={onOpenReconcile}
+              className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer shrink-0"
+            >
+              View Change Log
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         {BRIEF_FIELDS.map((field) => {

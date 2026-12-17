@@ -1,12 +1,19 @@
-import { AnalysisResult } from '../types/brief';
-import { runOfflineMockAnalysis } from './mockAnalyzer';
+import { AnalysisResult, ProjectType } from '../types/brief';
+import { runOfflineMockAnalysis, runOfflineMockReconcile } from './mockAnalyzer';
 
 const TBC = 'To be confirmed';
 
+const VALID_PROJECT_TYPES: ProjectType[] = [
+  'Website',
+  'E-Commerce',
+  'Mobile App',
+  'Branding',
+  'Dashboard',
+  'Content & Marketing',
+];
+
 function getBaseUrl(): string {
-  return (
-    import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:5000' : '')
-  ).replace(/\/$/, '');
+  return (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 }
 
 /** Fire-and-forget ping so a sleeping free-tier backend wakes up before the user clicks Analyse. */
@@ -24,11 +31,18 @@ export interface AnalyzeResponse {
   notice?: string;
 }
 
-function normalizeAnalysis(data: Partial<AnalysisResult>): AnalysisResult {
+export function normalizeAnalysis(data: Partial<AnalysisResult>): AnalysisResult {
   const title = data.brief?.title?.trim() || data.projectTitle?.trim() || 'Untitled Project Brief';
+  const projectType = VALID_PROJECT_TYPES.includes(data.projectType as ProjectType)
+    ? (data.projectType as ProjectType)
+    : 'Website';
 
   return {
     projectTitle: title,
+    projectType,
+    domainRulesApplied: Array.isArray(data.domainRulesApplied) ? data.domainRulesApplied : [],
+    version: typeof data.version === 'number' && data.version >= 1 ? data.version : 1,
+    changeLog: Array.isArray(data.changeLog) ? data.changeLog : [],
     items: Array.isArray(data.items) ? data.items : [],
     vagueTerms: Array.isArray(data.vagueTerms) ? data.vagueTerms : [],
     brief: {
@@ -138,5 +152,92 @@ export async function analyzeClientRequest(
     result: normalizeAnalysis(runOfflineMockAnalysis(trimmed)),
     usedFallback: true,
     notice: `${lastReason} after several tries — Demo Mode (Offline Mock) was enabled automatically so you can review and edit the brief.`,
+  };
+}
+
+export async function reconcileClientReply(
+  currentAnalysis: AnalysisResult,
+  originalRequest: string,
+  clientReply: string,
+  demoMode: boolean
+): Promise<AnalyzeResponse> {
+  const trimmed = clientReply.trim();
+  if (!trimmed) {
+    throw new Error("Please paste the client's follow-up reply before reconciling.");
+  }
+
+  if (demoMode) {
+    await new Promise((resolve) => setTimeout(resolve, 680));
+    return {
+      result: normalizeAnalysis(runOfflineMockReconcile(currentAnalysis, trimmed)),
+      usedFallback: false,
+    };
+  }
+
+  const baseUrl = getBaseUrl();
+  const endpoint = `${baseUrl}/api/reconcile`;
+
+  const MAX_ATTEMPTS = 2;
+  let lastReason = '';
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 75_000);
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentAnalysis,
+          originalRequest,
+          clientReply: trimmed,
+        }),
+        signal: controller.signal,
+      });
+      window.clearTimeout(timeoutId);
+
+      if (response.ok) {
+        const payload = (await response.json()) as Partial<AnalysisResult>;
+        if (!payload || typeof payload !== 'object' || !payload.brief) {
+          throw new NonRetryableError('The reconciliation API returned an unexpected response format.');
+        }
+        return { result: normalizeAnalysis(payload), usedFallback: false };
+      }
+
+      let serverMessage = '';
+      try {
+        const errBody = await response.json();
+        serverMessage = errBody?.error || errBody?.message || '';
+      } catch {
+        // Ignore JSON parse failure
+      }
+
+      if (response.status >= 400 && response.status < 500) {
+        throw new NonRetryableError(
+          serverMessage || `Reply could not be reconciled (HTTP ${response.status}).`
+        );
+      }
+
+      lastReason = `Reconciliation backend returned HTTP ${response.status}`;
+    } catch (err) {
+      window.clearTimeout(timeoutId);
+      if (err instanceof NonRetryableError) throw err;
+
+      const isReachabilityError =
+        err instanceof TypeError || (err instanceof DOMException && err.name === 'AbortError');
+      if (!isReachabilityError) {
+        throw err instanceof Error ? err : new Error('Unable to reconcile the reply right now.');
+      }
+      lastReason = `Backend API was unreachable (${endpoint})`;
+    }
+
+    if (attempt < MAX_ATTEMPTS) await sleep(2000);
+  }
+
+  return {
+    result: normalizeAnalysis(runOfflineMockReconcile(currentAnalysis, trimmed)),
+    usedFallback: true,
+    notice: `${lastReason} — Demo Mode reconciled the reply locally and logged the changes.`,
   };
 }

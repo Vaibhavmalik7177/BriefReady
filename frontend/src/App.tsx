@@ -5,6 +5,9 @@ import {
   ClipboardCopy,
   Edit3,
   FileCheck2,
+  FileDown,
+  FileText,
+  GitPullRequest,
   Info,
   Loader2,
   Menu,
@@ -22,6 +25,7 @@ import { EditableBrief } from './components/EditableBrief';
 import { ThemeMode } from './components/Header';
 import { LandingPrompt } from './components/LandingPrompt';
 import { OriginalRequestPanel } from './components/OriginalRequestPanel';
+import { ReconcileReplyPanel } from './components/ReconcileReplyPanel';
 import { RequirementBreakdown } from './components/RequirementBreakdown';
 import { Sidebar } from './components/Sidebar';
 import {
@@ -29,18 +33,24 @@ import {
   FilterLabel,
   HighlightTarget,
   ProjectBrief,
+  ProjectType,
 } from './types/brief';
-import { analyzeClientRequest, warmUpBackend} from './utils/api';
+import {
+  analyzeClientRequest,
+  reconcileClientReply,
+  warmUpBackend,
+} from './utils/api';
+import { downloadMarkdownBrief, downloadPdfBrief } from './utils/exporters';
 import {
   copyToClipboard,
   formatClientQuestions,
   formatFullBrief,
 } from './utils/formatters';
-import { SamplePrompt } from './utils/mockAnalyzer';
+import { applyProjectTypeRules, SamplePrompt } from './utils/mockAnalyzer';
 
 const STORAGE_KEY = 'briefready_workspace_v1';
 
-type RightPanelTab = 'edit' | 'preview';
+type RightPanelTab = 'edit' | 'reconcile' | 'preview';
 
 interface StoredState {
   requestText: string;
@@ -114,10 +124,12 @@ export default function App() {
   const [hoveredHighlight, setHoveredHighlight] = useState<HighlightTarget | null>(null);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isReconciling, setIsReconciling] = useState<boolean>(false);
+  const [reconcileError, setReconcileError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [recentCopy, setRecentCopy] = useState<'brief' | 'questions' | null>(null);
+  const [recentCopy, setRecentCopy] = useState<'brief' | 'questions' | 'md' | 'pdf' | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
 
@@ -159,7 +171,7 @@ export default function App() {
     };
   }, []);
 
-  const showToast = (message: string, copyKind: 'brief' | 'questions') => {
+  const showToast = (message: string, copyKind: 'brief' | 'questions' | 'md' | 'pdf') => {
     setToastMessage(message);
     setRecentCopy(copyKind);
     if (toastTimerRef.current) {
@@ -235,6 +247,51 @@ export default function App() {
     setPinnedHighlight((current) =>
       current && current.sourceId === target.sourceId ? null : target
     );
+  };
+
+  const handleReconcileReply = async (replyText: string) => {
+    if (!analysis) return;
+    setReconcileError(null);
+    setIsReconciling(true);
+
+    try {
+      const response = await reconcileClientReply(
+        analysis,
+        analyzedText || requestText,
+        replyText,
+        demoMode
+      );
+      if (response.usedFallback) {
+        setDemoMode(true);
+        if (response.notice) {
+          setNotice(response.notice);
+        }
+      }
+      const nextVer = response.result.version ?? (analysis.version ?? 1) + 1;
+      setAnalyzedText((prev) =>
+        prev
+          ? `${prev}\n\n--- Client Follow-up Reply (v${nextVer}) ---\n${replyText.trim()}`
+          : replyText.trim()
+      );
+      setAnalysis(response.result);
+      showToast(`Brief reconciled to v${nextVer}!`, 'brief');
+    } catch (err) {
+      setReconcileError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to reconcile client reply. Please try again.'
+      );
+    } finally {
+      setIsReconciling(false);
+    }
+  };
+
+  const handleChangeProjectType = (nextType: ProjectType) => {
+    setAnalysis((prev) => {
+      if (!prev || prev.projectType === nextType) return prev;
+      return applyProjectTypeRules(prev, nextType);
+    });
+    showToast(`Applied ${nextType} template rules`, 'brief');
   };
 
   // Editable Brief handler
@@ -374,6 +431,18 @@ export default function App() {
     }
   };
 
+  const handleExportMarkdown = () => {
+    if (!analysis) return;
+    const filename = downloadMarkdownBrief(analysis);
+    showToast(`Downloaded ${filename}`, 'md');
+  };
+
+  const handleExportPdf = () => {
+    if (!analysis) return;
+    const filename = downloadPdfBrief(analysis);
+    showToast(`Downloaded ${filename}`, 'pdf');
+  };
+
   const activeHighlight = hoveredHighlight ?? pinnedHighlight;
   const projectTitle = analysis
     ? analysis.brief.title.trim() || analysis.projectTitle || 'Untitled Project Brief'
@@ -468,8 +537,8 @@ export default function App() {
               >
                 {/* Slim Workspace Header Bar */}
                 <header className="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/85 backdrop-blur-sm border-b border-slate-200/80 dark:border-white/15">
-                  <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                  <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0 w-full sm:w-auto sm:flex-1">
                       {/* Mobile Sidebar Trigger */}
                       <button
                         type="button"
@@ -484,7 +553,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={handleNewBrief}
-                        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/[0.08] hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 min-h-[34px] sm:min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/[0.08] hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>New Brief</span>
@@ -495,10 +564,18 @@ export default function App() {
                         className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-white/10 shrink-0"
                       />
 
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
                         <h1 className="text-sm sm:text-[15px] font-bold text-slate-950 dark:text-zinc-50 truncate">
                           {projectTitle}
                         </h1>
+                        {analysis.projectType && (
+                          <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 whitespace-nowrap shrink-0">
+                            {analysis.projectType}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md font-mono text-[10px] sm:text-[10.5px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-zinc-300 border border-slate-200/80 dark:border-white/10 shrink-0">
+                          v{analysis.version ?? 1}
+                        </span>
                         {isLoading && (
                           <Loader2
                             className="w-3.5 h-3.5 animate-spin text-indigo-500 shrink-0"
@@ -508,42 +585,72 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Right: Copy Client Questions + Copy Full Brief */}
-                    <div className="flex items-center gap-2 shrink-0 ml-auto">
+                    {/* Right: Export Pack + Copy Client Questions + Copy Full Brief */}
+                    <div className="grid grid-cols-4 sm:flex sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0 sm:ml-auto">
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.97 }}
+                        onClick={handleExportMarkdown}
+                        title="Download Markdown (.md)"
+                        className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/12 bg-white dark:bg-white/[0.04] text-[11px] sm:text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        {recentCopy === 'md' ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <FileText className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>.MD</span>
+                      </motion.button>
+
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.97 }}
+                        onClick={handleExportPdf}
+                        title="Download clean PDF (.pdf)"
+                        className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/12 bg-white dark:bg-white/[0.04] text-[11px] sm:text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        {recentCopy === 'pdf' ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <FileDown className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>PDF</span>
+                      </motion.button>
+
                       <motion.button
                         type="button"
                         whileTap={{ scale: 0.97 }}
                         onClick={handleCopyClientQuestions}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/12 bg-white dark:bg-white/[0.04] text-xs font-medium text-slate-800 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2 sm:px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/12 bg-white dark:bg-white/[0.04] text-[11px] sm:text-xs font-medium text-slate-800 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
                       >
                         {recentCopy === 'questions' ? (
                           <Check
-                            className="w-3.5 h-3.5 text-emerald-500"
+                            className="w-3.5 h-3.5 text-emerald-500 shrink-0"
                             aria-hidden="true"
                           />
                         ) : (
                           <MessageSquareText
-                            className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"
+                            className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0"
                             aria-hidden="true"
                           />
                         )}
-                        <span className="hidden sm:inline">Copy Client Questions</span>
-                        <span className="sm:hidden">Questions</span>
+                        <span className="hidden md:inline">Copy Client Questions</span>
+                        <span className="md:hidden truncate">Questions</span>
                       </motion.button>
 
                       <motion.button
                         type="button"
                         whileTap={{ scale: 0.97 }}
                         onClick={handleCopyFullBrief}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shadow-[0_0_18px_-4px_rgba(99,102,241,0.7)] transition-colors whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2 sm:px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] sm:text-xs font-semibold text-white shadow-[0_0_18px_-4px_rgba(99,102,241,0.7)] transition-colors whitespace-nowrap cursor-pointer"
                       >
                         {recentCopy === 'brief' ? (
-                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         ) : (
-                          <ClipboardCopy className="w-3.5 h-3.5" aria-hidden="true" />
+                          <ClipboardCopy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         )}
-                        <span className="hidden sm:inline">Copy Full Brief</span>
-                        <span className="sm:hidden">Copy Brief</span>
+                        <span className="hidden md:inline">Copy Full Brief</span>
+                        <span className="md:hidden truncate">Brief</span>
                       </motion.button>
                     </div>
                   </div>
@@ -629,19 +736,19 @@ export default function App() {
                         }}
                         className="obsidian-card rounded-2xl p-4 sm:p-5 min-w-0 space-y-5"
                       >
-                        {/* Segmented Mode Switch: Edit Brief & Checklist vs Client Message Preview */}
+                        {/* Segmented Mode Switch: Edit Brief & Checklist vs Reconcile Reply vs Preview & Export */}
                         <div className="pb-4 border-b border-slate-200/80 dark:border-white/10">
                           <div
                             role="tablist"
                             aria-label="Brief workspace mode"
-                            className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#09090B] border border-slate-200/80 dark:border-white/10"
+                            className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#09090B] border border-slate-200/80 dark:border-white/10"
                           >
                             <button
                               type="button"
                               role="tab"
                               aria-selected={rightTab === 'edit'}
                               onClick={() => setRightTab('edit')}
-                              className={`relative inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                              className={`relative inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[36px] px-1.5 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer min-w-0 ${
                                 rightTab === 'edit'
                                   ? 'text-indigo-700 dark:text-white'
                                   : 'text-slate-600 dark:text-zinc-400 hover:text-slate-950 dark:hover:text-zinc-200'
@@ -663,9 +770,47 @@ export default function App() {
                                 className="w-3.5 h-3.5 relative z-10 shrink-0"
                                 aria-hidden="true"
                               />
-                              <span className="relative z-10 truncate">
-                                Edit Brief &amp; Checklist
+                              <span className="relative z-10 truncate sm:hidden">Brief</span>
+                              <span className="relative z-10 truncate hidden sm:inline">
+                                Brief &amp; Tasks
                               </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={rightTab === 'reconcile'}
+                              onClick={() => setRightTab('reconcile')}
+                              className={`relative inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[36px] px-1.5 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer min-w-0 ${
+                                rightTab === 'reconcile'
+                                  ? 'text-indigo-700 dark:text-white'
+                                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-950 dark:hover:text-zinc-200'
+                              }`}
+                            >
+                              {rightTab === 'reconcile' && (
+                                <motion.span
+                                  layoutId="briefRightPanelTab"
+                                  transition={{
+                                    type: 'spring',
+                                    stiffness: 460,
+                                    damping: 34,
+                                  }}
+                                  aria-hidden="true"
+                                  className="absolute inset-0 rounded-lg bg-white dark:bg-[#1B1B22] shadow-xs ring-1 ring-slate-200/90 dark:ring-white/12"
+                                />
+                              )}
+                              <GitPullRequest
+                                className="w-3.5 h-3.5 relative z-10 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span className="relative z-10 truncate">
+                                Reconcile
+                              </span>
+                              {(analysis.version ?? 1) > 1 && (
+                                <span className="hidden sm:inline-block relative z-10 font-mono text-[10px] px-1 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                                  v{analysis.version}
+                                </span>
+                              )}
                             </button>
 
                             <button
@@ -673,7 +818,7 @@ export default function App() {
                               role="tab"
                               aria-selected={rightTab === 'preview'}
                               onClick={() => setRightTab('preview')}
-                              className={`relative inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                              className={`relative inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[36px] px-1.5 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer min-w-0 ${
                                 rightTab === 'preview'
                                   ? 'text-indigo-700 dark:text-white'
                                   : 'text-slate-600 dark:text-zinc-400 hover:text-slate-950 dark:hover:text-zinc-200'
@@ -695,8 +840,9 @@ export default function App() {
                                 className="w-3.5 h-3.5 relative z-10 shrink-0"
                                 aria-hidden="true"
                               />
-                              <span className="relative z-10 truncate">
-                                Client Message Preview
+                              <span className="relative z-10 truncate sm:hidden">Send</span>
+                              <span className="relative z-10 truncate hidden sm:inline">
+                                Preview &amp; Export
                               </span>
                             </button>
                           </div>
@@ -715,7 +861,13 @@ export default function App() {
                             >
                               <EditableBrief
                                 brief={analysis.brief}
+                                projectType={analysis.projectType}
+                                domainRulesApplied={analysis.domainRulesApplied}
+                                version={analysis.version}
+                                changeLog={analysis.changeLog}
                                 onChangeField={handleBriefFieldChange}
+                                onChangeProjectType={handleChangeProjectType}
+                                onOpenReconcile={() => setRightTab('reconcile')}
                               />
 
                               <DeliverablesChecklist
@@ -734,11 +886,21 @@ export default function App() {
                                 onAddQuestion={handleAddQuestion}
                               />
                             </motion.div>
+                          ) : rightTab === 'reconcile' ? (
+                            <ReconcileReplyPanel
+                              analysis={analysis}
+                              isReconciling={isReconciling}
+                              reconcileError={reconcileError}
+                              onReconcile={handleReconcileReply}
+                            />
                           ) : (
                             <ClientMessagePreview
                               analysis={analysis}
                               onCopyFullBrief={handleCopyFullBrief}
                               onCopyClientQuestions={handleCopyClientQuestions}
+                              onExportMarkdown={handleExportMarkdown}
+                              onExportPdf={handleExportPdf}
+                              onNotify={(msg) => showToast(msg, 'brief')}
                               recentCopy={recentCopy}
                             />
                           )}

@@ -2,5 +2,7 @@
   "name": "BriefReady",
   "description": "Turn vague client messages into clear, editable project briefs, deliverables checklists, and prioritised client questions.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

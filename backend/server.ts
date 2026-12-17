@@ -1,10 +1,10 @@
 import "dotenv/config";
 import express from "express";
-import { handleAnalyze } from "./analyze.js";
+import { handleAnalyze, handleReconcile } from "./analyze.js";
 
 const app = express();
 app.set("trust proxy", 1); // correct client IP behind Render/Railway proxies
-app.use(express.json({ limit: "50kb" }));
+app.use(express.json({ limit: "150kb" }));
 
 // Comma-separated list of frontend origins allowed to call this API
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:3000")
@@ -28,6 +28,11 @@ app.get("/health", (_req, res) => res.json({ ok: true }));
 
 app.post("/api/analyze", async (req, res) => {
   const { status, json } = await handleAnalyze(req.body, req.ip ?? "unknown");
+  res.status(status).json(json);
+});
+
+app.post("/api/reconcile", async (req, res) => {
+  const { status, json } = await handleReconcile(req.body, req.ip ?? "unknown");
   res.status(status).json(json);
 });
 
