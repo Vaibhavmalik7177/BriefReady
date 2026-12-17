@@ -125,6 +125,7 @@ export function OriginalRequestPanel({
   onClearHighlight,
 }: OriginalRequestPanelProps) {
   const markRef = useRef<HTMLElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const primaryRange = highlight ? findQuoteRange(originalText, highlight.quote) : null;
   const secondaryRange = highlight?.secondaryQuote
     ? findQuoteRange(originalText, highlight.secondaryQuote)
@@ -138,10 +139,19 @@ export function OriginalRequestPanel({
   const wordCount = originalText.trim() ? originalText.trim().split(/\s+/).length : 0;
 
   useEffect(() => {
-    if (highlight && markRef.current) {
-      markRef.current.scrollIntoView({
+    const container = scrollContainerRef.current;
+    const targetEl = markRef.current;
+    if (highlight && container && targetEl) {
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = targetEl.getBoundingClientRect();
+      const offsetTop = targetRect.top - containerRect.top + container.scrollTop;
+      const desiredScrollTop = Math.max(
+        0,
+        offsetTop - container.clientHeight / 2 + targetRect.height / 2
+      );
+      container.scrollTo({
+        top: desiredScrollTop,
         behavior: 'smooth',
-        block: 'nearest',
       });
     }
   }, [highlight]);
@@ -168,7 +178,7 @@ export function OriginalRequestPanel({
             </h2>
           </div>
           <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-            Hover or click any signal to highlight its exact phrase.
+            Tap or click any signal to highlight its exact phrase.
           </p>
         </div>
 
@@ -196,6 +206,7 @@ export function OriginalRequestPanel({
 
         {/* Anchored Lines */}
         <div
+          ref={scrollContainerRef}
           className="p-3.5 sm:p-4 max-h-[340px] xl:max-h-[540px] overflow-y-auto panel-scroll space-y-2"
           aria-live="polite"
         >

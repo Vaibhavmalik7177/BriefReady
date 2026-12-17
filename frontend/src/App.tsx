@@ -121,7 +121,6 @@ export default function App() {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
   const [rightTab, setRightTab] = useState<RightPanelTab>('edit');
   const [pinnedHighlight, setPinnedHighlight] = useState<HighlightTarget | null>(null);
-  const [hoveredHighlight, setHoveredHighlight] = useState<HighlightTarget | null>(null);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isReconciling, setIsReconciling] = useState<boolean>(false);
@@ -193,7 +192,6 @@ export default function App() {
     setError(null);
     setNotice(null);
     setPinnedHighlight(null);
-    setHoveredHighlight(null);
     setIsLoading(true);
 
     try {
@@ -231,7 +229,6 @@ export default function App() {
     setAnalysis(null);
     setActiveFilter('All');
     setPinnedHighlight(null);
-    setHoveredHighlight(null);
     setRightTab('edit');
     setError(null);
     setNotice(null);
@@ -443,7 +440,6 @@ export default function App() {
     showToast(`Downloaded ${filename}`, 'pdf');
   };
 
-  const activeHighlight = hoveredHighlight ?? pinnedHighlight;
   const projectTitle = analysis
     ? analysis.brief.title.trim() || analysis.projectTitle || 'Untitled Project Brief'
     : '';
@@ -704,8 +700,8 @@ export default function App() {
                     <div className="xl:col-span-3 min-w-0">
                       <OriginalRequestPanel
                         originalText={analyzedText || requestText}
-                        highlight={activeHighlight}
-                        isPinned={Boolean(pinnedHighlight && !hoveredHighlight)}
+                        highlight={pinnedHighlight}
+                        isPinned={Boolean(pinnedHighlight)}
                         onClearHighlight={() => setPinnedHighlight(null)}
                       />
                     </div>
@@ -717,10 +713,8 @@ export default function App() {
                         vagueTerms={analysis.vagueTerms}
                         activeFilter={activeFilter}
                         onFilterChange={setActiveFilter}
-                        activeHighlight={activeHighlight}
                         pinnedHighlight={pinnedHighlight}
                         onSelectHighlight={handleSelectHighlight}
-                        onHoverHighlight={setHoveredHighlight}
                       />
                     </div>
 

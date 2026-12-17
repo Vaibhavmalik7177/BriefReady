@@ -19,10 +19,8 @@ interface RequirementBreakdownProps {
   vagueTerms: VagueTerm[];
   activeFilter: FilterLabel;
   onFilterChange: (filter: FilterLabel) => void;
-  activeHighlight: HighlightTarget | null;
   pinnedHighlight: HighlightTarget | null;
   onSelectHighlight: (target: HighlightTarget) => void;
-  onHoverHighlight: (target: HighlightTarget | null) => void;
 }
 
 const FILTER_OPTIONS: FilterLabel[] = ['All', 'Confirmed', 'Unclear', 'Missing'];
@@ -32,10 +30,8 @@ export function RequirementBreakdown({
   vagueTerms,
   activeFilter,
   onFilterChange,
-  activeHighlight,
   pinnedHighlight,
   onSelectHighlight,
-  onHoverHighlight,
 }: RequirementBreakdownProps) {
   const counts: Record<FilterLabel, number> = {
     All: items.length,
@@ -65,8 +61,8 @@ export function RequirementBreakdown({
   };
 
   const activeVagueTerm =
-    activeHighlight?.label === 'Vague'
-      ? vagueTerms.find((v) => `vague-${v.term}` === activeHighlight.sourceId)
+    pinnedHighlight?.label === 'Vague'
+      ? vagueTerms.find((v) => `vague-${v.term}` === pinnedHighlight.sourceId)
       : undefined;
 
   return (
@@ -161,7 +157,6 @@ export function RequirementBreakdown({
             {vagueTerms.map((vt) => {
               const sourceId = `vague-${vt.term}`;
               const isSelected = pinnedHighlight?.sourceId === sourceId;
-              const isHoveredOrActive = activeHighlight?.sourceId === sourceId;
               const target: HighlightTarget = {
                 quote: vt.quote || vt.term,
                 sourceId,
@@ -173,15 +168,12 @@ export function RequirementBreakdown({
                 <motion.button
                   key={sourceId}
                   type="button"
-                  whileHover={{ y: -1 }}
                   whileTap={{ scale: 0.96 }}
                   transition={{ duration: 0.12 }}
                   onClick={() => onSelectHighlight(target)}
-                  onMouseEnter={() => onHoverHighlight(target)}
-                  onMouseLeave={() => onHoverHighlight(null)}
                   aria-pressed={isSelected}
                   className={`inline-flex items-center px-2.5 py-1 min-h-[32px] rounded-lg font-mono text-xs font-medium transition-colors whitespace-nowrap border cursor-pointer ${
-                    isHoveredOrActive
+                    isSelected
                       ? 'bg-amber-200/90 dark:bg-amber-400/25 border-amber-500 dark:border-amber-400/70 text-slate-950 dark:text-amber-100 shadow-xs'
                       : 'bg-white dark:bg-[#111114] border-amber-300/80 dark:border-amber-400/25 text-amber-950 dark:text-amber-200 hover:bg-amber-100/80 dark:hover:bg-amber-400/15'
                   }`}
@@ -228,7 +220,6 @@ export function RequirementBreakdown({
                 (item.label === 'Confirmed' || item.label === 'Unclear') &&
                 (Boolean(item.quote) || hasContradiction);
               const isPinned = pinnedHighlight?.sourceId === item.id;
-              const isActive = activeHighlight?.sourceId === item.id;
               const unclearReason =
                 item.label === 'Unclear' ? findVagueReason(item) : undefined;
 
@@ -291,7 +282,7 @@ export function RequirementBreakdown({
                     {isInteractive && (
                       <span
                         className={`inline-flex items-center gap-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
-                          isActive
+                          isPinned
                             ? 'text-amber-700 dark:text-amber-300'
                             : 'text-slate-400 dark:text-zinc-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
                         }`}
@@ -300,11 +291,9 @@ export function RequirementBreakdown({
                         <span>
                           {isPinned
                             ? 'Pinned'
-                            : isActive
-                              ? 'Linked'
-                              : hasContradiction
-                                ? 'Compare'
-                                : 'Quote'}
+                            : hasContradiction
+                              ? 'Compare'
+                              : 'Quote'}
                         </span>
                       </span>
                     )}
@@ -378,11 +367,9 @@ export function RequirementBreakdown({
                     <button
                       type="button"
                       onClick={() => onSelectHighlight(target)}
-                      onMouseEnter={() => onHoverHighlight(target)}
-                      onMouseLeave={() => onHoverHighlight(null)}
                       aria-pressed={isPinned}
                       className={`group w-full text-left rounded-xl border p-3.5 transition-colors duration-150 cursor-pointer ${
-                        isActive
+                        isPinned
                           ? 'border-amber-400/80 dark:border-amber-400/55 bg-amber-50/40 dark:bg-amber-400/[0.06] shadow-[0_0_0_2px_rgba(245,158,11,0.14)]'
                           : hasContradiction
                             ? 'border-rose-200/90 dark:border-rose-500/25 bg-rose-50/25 dark:bg-rose-500/[0.03] hover:border-rose-400/70 dark:hover:border-rose-400/50'
